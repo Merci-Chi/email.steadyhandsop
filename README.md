@@ -106,3 +106,10 @@ The original Playwright browser test scripts are included; run `python test-emai
 - Local file contents are source code, configuration, and docs only. No database rows or secrets. The new function dependencies are pinned where possible; run a fresh Deno dependency check and stage the actual functions before release.
 - Dates are stored in UTC and the UI converts to the browser's local timezone. The rule business-hours default is America/Los_Angeles.
 - Provider acceptance is not proof a recipient has read a message. Unknown delivery is intentionally not retried automatically.
+
+### Unified Steady Hands login (2026.12.28.2)
+The email sign-in now uses the same visual assets and layout as the Steady Hands Client Portal. It offers password, Google sign-in, email link, and numeric code via the existing shared Supabase Auth project. All routes into the mailbox verify the email-specific access record; creating a Client Portal account does not grant email access. The sign-up tab directs users to the existing Client Portal to register rather than creating accounts from the email site.
+
+Add the exact URLs `https://email.steadyhandsop.com/` and `https://email.steadyhandsop.com/reset-password.html` under Authentication > URL Configuration > Redirect URLs, preserving all other project entries. Google sign-in and emailed links use the first URL; recovery uses the second. Enable Enforce HTTPS in GitHub Pages when its certificate is ready. Production email page requests over HTTP redirect to the HTTPS host; never bypass a certificate warning to sign in.
+
+Sidebar scroll is preserved in per-tab sessionStorage across full-page navigation and after asynchronous mailbox lists load. The main dashboard now uses the Steady Hands blue/navy theme.

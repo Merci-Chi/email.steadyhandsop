@@ -1,5 +1,6 @@
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.57.4'
 import {URL,PUBLISHABLE_KEY} from './config.js'
+if(location.hostname==="email.steadyhandsop.com"&&location.protocol!=="https:")throw new Error("Secure email origin required")
 const supabase=createClient(URL,PUBLISHABLE_KEY)
 const content=document.getElementById('workflowContent'),status=document.getElementById('workflowStatus'),dialog=document.getElementById('workflowDialog'),modal=document.getElementById('workflowDialogContent')
 const page=document.querySelector('[data-page]').dataset.page

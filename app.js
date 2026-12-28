@@ -1,326 +1,189 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4'
 
+const ORIGIN = 'https://email.steadyhandsop.com'
+if (location.origin !== ORIGIN) throw new Error('Secure email origin required')
 const SUPABASE_URL = 'https://glonbvrcudwuzjundrii.supabase.co'
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_VZbed_uuOXSE744UrAfHXw_z2xDdYtr'
-
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
-
-const loginForm = document.getElementById('loginForm')
-const magicCodeForm = document.getElementById('magicCodeForm')
-const magicCodeEmail = document.getElementById('magicCodeEmail')
-const magicCodeInput = document.getElementById('magicCode')
-const magicCodeMessage = document.getElementById('magicCodeMessage')
-const verifyMagicCodeBtn = document.getElementById('verifyMagicCodeBtn')
-const forgotForm = document.getElementById('forgotForm')
-const firstLoginForm = document.getElementById('firstLoginForm')
-const resetForm = document.getElementById('resetForm')
-const authTitle = document.getElementById('authTitle')
-const authSubtext = document.getElementById('authSubtext')
-const loginMessage = document.getElementById('loginMessage')
-const forgotMessage = document.getElementById('forgotMessage')
-const firstLoginMessage = document.getElementById('firstLoginMessage')
-const resetMessage = document.getElementById('resetMessage')
-
-const magicLinkBtn = document.getElementById('magicLinkBtn')
-
-const eyeSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg>'
-const eyeOffSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 3 18 18"></path><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"></path><path d="M9.9 4.2A10.4 10.4 0 0 1 12 4c6.5 0 10 8 10 8a16 16 0 0 1-2.2 3.2"></path><path d="M6.2 6.2C3.5 8.1 2 12 2 12s3.5 8 10 8a9.8 9.8 0 0 0 4.1-.9"></path></svg>'
-const copySvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>'
-
-document.querySelectorAll('.password-toggle').forEach(button => {
-  button.innerHTML = eyeSvg
-  button.addEventListener('click', () => {
-    const input = document.getElementById(button.dataset.target)
-    const showing = input.type === 'text'
-    input.type = showing ? 'password' : 'text'
-    button.innerHTML = showing ? eyeSvg : eyeOffSvg
-    button.setAttribute('aria-label', showing ? 'Show password' : 'Hide password')
-    button.title = showing ? 'Show password' : 'Hide password'
-  })
-})
-
-document.querySelectorAll('.copy-password').forEach(button => {
-  button.innerHTML = copySvg
-  button.addEventListener('click', async () => {
-    const input = document.getElementById(button.dataset.target)
-    if (!input.value) return
-    try {
-      await navigator.clipboard.writeText(input.value)
-      const original = button.innerHTML
-      button.textContent = '✓'
-      setTimeout(() => { button.innerHTML = original }, 900)
-    } catch {
-      input.select()
-      document.execCommand('copy')
-      input.setSelectionRange(input.value.length, input.value.length)
-    }
-  })
-})
-
-function showOnly(form) {
-  [loginForm, forgotForm, firstLoginForm, resetForm].forEach(item => item.classList.add('hidden'))
-  form.classList.remove('hidden')
+const $ = id => document.getElementById(id)
+const email = $('email'), password = $('password'), form = $('auth-form')
+const message = (value, error = false) => {
+  $('message').textContent = value
+  $('message').className = error ? 'error' : 'success'
 }
-
-function setHeading(title, subtitle) {
-  authTitle.textContent = title
-  authSubtext.textContent = subtitle
+let busy = false, otpEmail = '', passwordlessEmail = '', passwordlessUntil = 0
+const buttons = ['submit','google','forgot','send-link','magic','verify-code','cancel-code','tab-signin','tab-signup']
+function setBusy(value) {
+  busy = value
+  for (const id of buttons) $(id).disabled = value
+  $('submit-label').textContent = value ? 'Please wait…' : 'Log in'
 }
-
-function validatePasswords(password, confirmPassword) {
-  if (password.length < 8) return 'Password must be at least 8 characters.'
-  if (password !== confirmPassword) return 'Passwords do not match.'
-  return ''
+function consent() {
+  if ($('agree-terms').checked) return true
+  $('portal-terms-error').hidden = false
+  $('portal-terms-label').classList.add('is-invalid')
+  $('agree-terms').focus()
+  return false
 }
-
-async function routeSignedInUser(user) {
-  if (!user) return
-  const {data:access,error}=await supabase.from('sh_email_mail_access').select('active').eq('user_id',user.id).maybeSingle()
-  if(error||!access?.active){await supabase.auth.signOut();throw new Error('This login is not authorized for Steady Hands Email.')}
-  if(user.user_metadata?.sh_email_force_setup === true){
-    document.getElementById('displayName').value=user.user_metadata?.display_name||''
-    setHeading('Finish setup','Choose your private login password.')
-    showOnly(firstLoginForm);return
-  }
-  window.location.replace('mail.html')
-}
-
-supabase.auth.onAuthStateChange((event, session) => {
-  if (event === 'PASSWORD_RECOVERY') {
-    setHeading('Reset password', 'Choose a new password for your company email login.')
-    showOnly(resetForm)
+$('agree-terms').addEventListener('change', () => {
+  if ($('agree-terms').checked) {
+    $('portal-terms-error').hidden = true
+    $('portal-terms-label').classList.remove('is-invalid')
   }
 })
-
-const { data: { session } } = await supabase.auth.getSession()
-if (session?.user && !location.hash.includes('type=recovery')) {
-  try{await routeSignedInUser(session.user)}catch(e){loginMessage.textContent=e.message}
-}
-
-loginForm.addEventListener('submit', async (event) => {
-  event.preventDefault()
-
-  const email = document.getElementById('email').value.trim().toLowerCase()
-  const password = document.getElementById('password').value
-  const submitButton = loginForm.querySelector('button[type="submit"]')
-
-  loginMessage.textContent = ''
-  submitButton.disabled = true
-  submitButton.textContent = 'Signing in...'
-
-  try {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) throw error
-    await routeSignedInUser(data.user)
-  } catch (error) {
-    loginMessage.textContent = error.message === 'Invalid login credentials'
-      ? 'That password does not match this account. If you already finished first-time setup, use the new password you chose instead of the temporary password.'
-      : (error.message || 'Unable to sign in.')
-  } finally {
-    submitButton.disabled = false
-    submitButton.textContent = 'Sign in'
-  }
-})
-
-magicLinkBtn?.addEventListener('click', async () => {
-  const email = document.getElementById('email').value.trim().toLowerCase()
-  loginMessage.classList.remove('success')
-  loginMessage.textContent = ''
-
-  if (!email) {
-    loginMessage.textContent = 'Enter your company email first.'
-    return
-  }
-
-  magicLinkBtn.disabled = true
-  magicLinkBtn.textContent = 'Sending secure link...'
-
-  try {
-    const { error } = await supabase.auth.signInWithOtp({
-      email,
-      options: { shouldCreateUser: false }
-    })
-    if (error) throw error
-    magicCodeEmail.value = email
-    magicCodeInput.value = ''
-    magicCodeMessage.classList.add('success')
-    magicCodeMessage.textContent = 'Enter the one-time code from the email we just sent.'
-    setHeading('Verify sign-in code', 'Enter the code from your company email to continue.')
-    showOnly(magicCodeForm)
-  } catch (error) {
-    loginMessage.classList.remove('success')
-    loginMessage.textContent = error.message || 'Unable to send sign-in link.'
-  } finally {
-    magicLinkBtn.disabled = false
-    magicLinkBtn.textContent = 'Email me a secure sign-in link'
-  }
-})
-
-magicCodeForm.addEventListener('submit', async (event) => {
-  event.preventDefault()
-  const email = magicCodeEmail.value.trim().toLowerCase()
-  const token = magicCodeInput.value.trim().replace(/\\s/g, '')
-  magicCodeMessage.classList.remove('success')
-  magicCodeMessage.textContent = ''
-
-  if (!email || !token) {
-    magicCodeMessage.textContent = 'Enter your company email and the one-time code.'
-    return
-  }
-
-  verifyMagicCodeBtn.disabled = true
-  verifyMagicCodeBtn.textContent = 'Verifying...'
-  try {
-    const { data, error } = await supabase.auth.verifyOtp({ email, token, type: 'email' })
-    if (error) throw error
-    if (!data?.user) throw new Error('The code was not accepted. Use the code from the newest email.')
-    await routeSignedInUser(data.user)
-  } catch (error) {
-    magicCodeMessage.textContent = error.message || 'Unable to verify this code.'
-  } finally {
-    verifyMagicCodeBtn.disabled = false
-    verifyMagicCodeBtn.textContent = 'Verify code and sign in'
-  }
-})
-
-document.getElementById('backFromMagicCodeBtn').addEventListener('click', () => {
-  magicCodeInput.value = ''
-  magicCodeMessage.textContent = ''
-  setHeading('Email', 'Sign in to your company mailbox.')
-  showOnly(loginForm)
-})
-
-const savedLoginEmailKey = 'sh-email-company-email-saved-login';
-const saveEmailCheckbox = document.getElementById('saveEmail');
-const loginEmailInput = document.getElementById('email');
+const rememberKey = 'steadyhands.savedEmail'
+const legacyEmailKey = 'sh-email-company-email-saved-login'
 try {
-  const savedEmail = localStorage.getItem(savedLoginEmailKey);
-  if (savedEmail) { loginEmailInput.value = savedEmail; saveEmailCheckbox.checked = true; }
-} catch (_) {}
-saveEmailCheckbox.addEventListener('change', () => {
+  const saved = localStorage.getItem(rememberKey) || localStorage.getItem(legacyEmailKey)
+  if (saved) { email.value = saved; $('remember').checked = true }
+} catch {}
+function saveEmail() {
   try {
-    if (saveEmailCheckbox.checked && loginEmailInput.value.trim()) localStorage.setItem(savedLoginEmailKey, loginEmailInput.value.trim());
-    else localStorage.removeItem(savedLoginEmailKey);
-  } catch (_) {}
-});
-loginEmailInput.addEventListener('input', () => {
+    if ($('remember').checked && email.value.trim()) localStorage.setItem(rememberKey, email.value.trim())
+    else localStorage.removeItem(rememberKey)
+    localStorage.removeItem(legacyEmailKey)
+  } catch {}
+}
+$('remember').addEventListener('change', saveEmail)
+email.addEventListener('input', () => {
+  if ($('remember').checked) saveEmail()
+  if (otpEmail && otpEmail !== email.value.trim().toLowerCase()) closeCode()
+})
+$('show-password').addEventListener('click', () => {
+  const visible = password.type === 'password'
+  password.type = visible ? 'text' : 'password'
+  $('show-password').setAttribute('aria-pressed', String(visible))
+  $('show-password').setAttribute('aria-label', visible ? 'Hide password' : 'Show password')
+})
+$('tab-signin').onclick = () => email.focus()
+// Account creation belongs in the existing Client Portal; email access is provisioned separately.
+$('tab-signup').onclick = () => location.assign('https://portal.steadyhandsop.com/login.html')
+
+function showSetup(user) {
+  $('auth-tabs').hidden = true
+  $('google').hidden = true
+  document.querySelector('.auth-divider').hidden = true
+  form.hidden = true
+  $('heading').textContent = 'Finish setup'
+  $('setup-name').value = user.user_metadata?.display_name || ''
+  $('setup-form').hidden = false
+}
+let routing = false
+async function enter(session) {
+  if (!session?.user || routing) return
+  routing = true
   try {
-    if (saveEmailCheckbox.checked) localStorage.setItem(savedLoginEmailKey, loginEmailInput.value.trim());
-  } catch (_) {}
-});
-
-document.getElementById('forgotPasswordBtn').addEventListener('click', () => {
-  const emailField = document.getElementById('email')
-  const email = emailField.value.trim().toLowerCase()
-  if (!email || !emailField.checkValidity()) {
-    document.getElementById('forgotEmail').value = email
-    forgotMessage.textContent = 'Enter your email address to continue.'
-    setHeading('Forgot password', 'Enter your email address to continue.')
-    showOnly(forgotForm)
-    return
-  }
-  window.location.href = 'https://email.steadyhandsop.com/reset-password.html?email=' + encodeURIComponent(email)
-})
-
-document.getElementById('backToLoginBtn').addEventListener('click', () => {
-  setHeading('Email', 'Sign in to your company mailbox.')
-  showOnly(loginForm)
-})
-
-forgotForm.addEventListener('submit', async (event) => {
+    const { data: { user }, error: authError } = await supabase.auth.getUser()
+    if (authError || !user) throw new Error('Your session has expired. Please log in again.')
+    const { data: access, error } = await supabase.from('sh_email_mail_access')
+      .select('active').eq('user_id', user.id).maybeSingle()
+    if (error) throw new Error('Unable to check your mailbox access. Please try again.')
+    if (!access?.active) {
+      await supabase.auth.signOut({scope:'local'})
+      throw new Error('This account is not authorized for Steady Hands Email. Contact your administrator.')
+    }
+    if (user.user_metadata?.sh_email_force_setup === true) { showSetup(user); return }
+    location.replace('/mail.html')
+  } finally { routing = false }
+}
+form.addEventListener('submit', async event => {
   event.preventDefault()
-  const email = document.getElementById('forgotEmail').value.trim().toLowerCase()
-  const submitButton = forgotForm.querySelector('button[type="submit"]')
-
-  forgotMessage.textContent = ''
-  submitButton.disabled = true
-  submitButton.textContent = 'Sending...'
-
+  if (busy || !consent()) return
+  saveEmail(); message(''); setBusy(true)
   try {
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: 'https://email.steadyhandsop.com/reset-password.html'
-    })
+    const { data, error } = await supabase.auth.signInWithPassword({email:email.value.trim().toLowerCase(),password:password.value})
     if (error) throw error
-    forgotMessage.classList.add('success')
-    window.location.assign('https://email.steadyhandsop.com/reset-password.html?sent=1&email=' + encodeURIComponent(email))
-  } catch (error) {
-    forgotMessage.classList.remove('success')
-    forgotMessage.textContent = error.message || 'Unable to send reset code.'
-  } finally {
-    submitButton.disabled = false
-    submitButton.textContent = 'Send reset link'
-  }
+    if (!data.session) throw new Error('Please confirm your email or sign in again.')
+    password.value = ''
+    await enter(data.session)
+  } catch (error) { message(error.message || 'Unable to log in.', true) }
+  finally { setBusy(false) }
 })
-
-firstLoginForm.addEventListener('submit', async (event) => {
+$('google').onclick = async () => {
+  if (busy || !consent()) return
+  saveEmail(); message(''); setBusy(true)
+  try {
+    const { error } = await supabase.auth.signInWithOAuth({provider:'google',options:{redirectTo:ORIGIN+'/',queryParams:{prompt:'select_account'}}})
+    if (error) throw error
+  } catch (error) { message(error.message || 'Google sign-in unavailable.', true); setBusy(false) }
+}
+$('forgot').onclick = () => {
+  if (!email.reportValidity()) return
+  saveEmail()
+  location.assign('/reset-password.html?email='+encodeURIComponent(email.value.trim()))
+}
+function closeCode() {
+  otpEmail = ''
+  $('otp-panel').hidden = true
+  $('login-code').value = ''
+}
+$('cancel-code').onclick = () => { closeCode(); message('') }
+function passwordlessPanel(method,address,reused) {
+  if (email.value.trim().toLowerCase() !== address) return
+  if (method === 'code') {
+    otpEmail = address
+    $('otp-panel').hidden = false
+    message(reused ? 'Enter the one-time code from your most recent sign-in email.' : 'Check your email for your one-time login code.')
+    $('login-code').focus()
+  } else {
+    closeCode()
+    message(reused ? 'Use the sign-in link in your most recent email.' : 'Check your email and click the sign-in link to log in.')
+  }
+}
+async function requestPasswordless(method) {
+  if (busy || !email.reportValidity() || !consent()) return
+  const address = email.value.trim().toLowerCase()
+  saveEmail(); closeCode(); message('')
+  if (passwordlessEmail === address && Date.now() < passwordlessUntil) {
+    passwordlessPanel(method,address,true); return
+  }
+  setBusy(true)
+  try {
+    const { error } = await supabase.auth.signInWithOtp({email:address,options:{emailRedirectTo:ORIGIN+'/',shouldCreateUser:false}})
+    if (error) throw error
+    passwordlessEmail = address
+    passwordlessUntil = Date.now()+60000
+    passwordlessPanel(method,address,false)
+  } catch(error) { message(error.message || 'The sign-in email could not be sent.',true) }
+  finally { setBusy(false) }
+}
+$('send-link').onclick = () => requestPasswordless('link')
+$('magic').onclick = () => requestPasswordless('code')
+$('verify-code').onclick = async () => {
+  if (busy || !otpEmail || email.value.trim().toLowerCase() !== otpEmail || !consent()) return
+  const token = $('login-code').value.replace(/\s+/g,'')
+  if (!/^\d{6,12}$/.test(token)) { message('Enter the numeric code from your email.',true); return }
+  setBusy(true)
+  try {
+    const {data,error} = await supabase.auth.verifyOtp({email:otpEmail,token,type:'email'})
+    if(error) throw error
+    if(!data.session) throw new Error('No session returned. Request a new code.')
+    await enter(data.session)
+  } catch(error) { message(error.message || 'Unable to verify the code.',true) }
+  finally { setBusy(false) }
+}
+$('login-code').addEventListener('keydown',event => {
+  if(event.key==='Enter'){event.preventDefault();$('verify-code').click()}
+})
+$('setup-form').addEventListener('submit',async event=>{
   event.preventDefault()
-
-  const displayName = document.getElementById('displayName').value.trim()
-  const password = document.getElementById('firstNewPassword').value
-  const confirmPassword = document.getElementById('firstConfirmPassword').value
-  const submitButton = firstLoginForm.querySelector('button[type="submit"]')
-
-  firstLoginMessage.textContent = ''
-  const validationError = validatePasswords(password, confirmPassword)
-  if (validationError) {
-    firstLoginMessage.textContent = validationError
-    return
-  }
-  if (!displayName) {
-    firstLoginMessage.textContent = 'Enter a display name.'
-    return
-  }
-
-  submitButton.disabled = true
-  submitButton.textContent = 'Saving...'
-
-  try {
-    const { data, error } = await supabase.auth.updateUser({
-      password,
-      data: {
-        display_name: displayName,
-        sh_email_force_setup: false
-      }
-    })
-    if (error) throw error
-    if (!data.user) throw new Error('Unable to finish setup.')
-    window.location.replace('mail.html')
-  } catch (error) {
-    firstLoginMessage.textContent = error.message || 'Unable to finish setup.'
-  } finally {
-    submitButton.disabled = false
-    submitButton.textContent = 'Finish setup'
-  }
+  const submit = event.currentTarget.querySelector('button[type=submit]')
+  const name=$('setup-name').value.trim(), pw=$('setup-password').value
+  if(!name||pw.length<8||pw!==$('setup-confirm').value){$('setup-message').textContent='Enter a display name and matching passwords of at least 8 characters.';return}
+  submit.disabled=true
+  try{
+    const {data,error}=await supabase.auth.updateUser({password:pw,data:{display_name:name,sh_email_force_setup:false}})
+    if(error)throw error
+    if(!data.user)throw new Error('Unable to finish setup.')
+    location.replace('/mail.html')
+  }catch(error){$('setup-message').textContent=error.message||'Unable to finish setup.'}
+  finally{submit.disabled=false}
 })
-
-resetForm.addEventListener('submit', async (event) => {
-  event.preventDefault()
-
-  const password = document.getElementById('resetPassword').value
-  const confirmPassword = document.getElementById('resetConfirmPassword').value
-  const submitButton = resetForm.querySelector('button[type="submit"]')
-
-  resetMessage.textContent = ''
-  const validationError = validatePasswords(password, confirmPassword)
-  if (validationError) {
-    resetMessage.textContent = validationError
-    return
-  }
-
-  submitButton.disabled = true
-  submitButton.textContent = 'Changing...'
-
-  try {
-    const { error } = await supabase.auth.updateUser({ password })
-    if (error) throw error
-    resetMessage.classList.add('success')
-    resetMessage.textContent = 'Password changed. You can continue to your mailbox.'
-    setTimeout(() => window.location.replace('mail.html'), 900)
-  } catch (error) {
-    resetMessage.classList.remove('success')
-    resetMessage.textContent = error.message || 'Unable to change password.'
-  } finally {
-    submitButton.disabled = false
-    submitButton.textContent = 'Change password'
-  }
-})
+$('setup-signout').onclick=async()=>{await supabase.auth.signOut({scope:'local'});location.replace('/')}
+$('submit').disabled=false
+if(new URLSearchParams(location.search).has('denied')) message('This account is not authorized for Steady Hands Email.',true)
+try {
+  const {data,error}=await supabase.auth.getSession()
+  if(error)throw error
+  if(data.session)await enter(data.session)
+} catch(error){message(error.message||'Unable to restore your login.',true)}

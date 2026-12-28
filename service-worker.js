@@ -1,6 +1,8 @@
-const CACHE_NAME = 'sh-email-email-2026.12.28.1'
+const CACHE_NAME = 'sh-email-email-2026.12.28.2'
 const APP_SHELL = [
   '/styles.css',
+  '/portal-login.css',
+  '/sidebar-state.js',
   '/workflow.css',
   '/workflow.js',
   '/config.js',
