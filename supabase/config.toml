@@ -1,0 +1,14 @@
+project_id = "glonbvrcudwuzjundrii"
+
+# Each function verifies the authenticated user's JWT and email-specific access internally.
+# The mail worker additionally accepts time-bound HMAC-signed Cron requests.
+[functions.sh-mail]
+verify_jwt = false
+[functions.sh-email-control]
+verify_jwt = false
+[functions.sh-email-manage-users]
+verify_jwt = false
+[functions.sh-email-push-subscribe]
+verify_jwt = false
+[functions.sh-email-push-cron]
+verify_jwt = false

@@ -1,1 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="sh-email-app-version" content="2026.12.28.1">
+  <meta name="theme-color" content="#111e2d">
+
+  <title>Steady Hands LLC Email</title>
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicons/favicon-16x16.png?v=20261228-email-1">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicons/favicon-32x32.png?v=20261228-email-1">
+  <link rel="icon" type="image/png" sizes="48x48" href="/favicons/favicon-48x48.png?v=20261228-email-1">
+  <link rel="shortcut icon" type="image/x-icon" href="/favicons/favicon.ico?v=20261228-email-1">
+  <link rel="apple-touch-icon" sizes="180x180" href="/favicons/apple-touch-icon.png?v=20261228-email-1">
+  <link rel="manifest" href="/manifest.json?v=20261228-email-1">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Steady Hands Email">
+
+  <link rel="stylesheet" href="styles.css?v=2026.12.28.1">
+  <link rel="stylesheet" href="viewport-lock.css?v=2026.12.28.1">
+  <script src="viewport-lock.js?v=2026.12.28.1" defer></script>
+</head>
+<body class="login-page">
+  <main class="login-wrap">
+    <section class="login-card">
+      <div class="login-brand-header">
+        <a class="login-header-brand" href="https://steadyhandsop.com" aria-label="Steady Hands LLC home">
+          <img class="login-main-logo" src="/assets/logo.png" alt="Steady Hands LLC logo">
+          <div class="login-brand-images">
+            <img class="brand-text" src="/assets/wordmark-white.png" alt="Steady Hands LLC">
+            
+          </div>
+        </a>
+      </div>
+
+      <div class="login-card-body">
+        <div class="eyebrow">Company Mail</div>
+        <h1 id="authTitle">Email</h1>
+        <p class="subtext" id="authSubtext">Sign in to your company mailbox.</p>
+
+        <form id="loginForm" class="login-form">
+          <label>
+            Email
+            <input id="email" type="email" autocomplete="username" placeholder="name@steadyhandsop.com" required>
+          </label>
+
+          <label>
+            Password
+            <div class="password-wrap">
+              <input id="password" type="password" autocomplete="current-password" placeholder="Password" required>
+              <button class="icon-btn password-toggle" type="button" data-target="password" aria-label="Show password" title="Show password"></button>
+              <button class="icon-btn copy-password" type="button" data-target="password" aria-label="Copy password" title="Copy password"></button>
+            </div>
+          </label>
+
+          <label class="save-email-row" for="saveEmail">
+            <input id="saveEmail" type="checkbox">
+            <span class="save-email-check" aria-hidden="true">✓</span>
+            <span>Save email for login to this device</span>
+          </label>
+          <button class="primary-auth-btn" type="submit">Sign in</button>
+          <button class="text-button" id="forgotPasswordBtn" type="button">Forgot password?</button>
+          <button class="text-button" id="magicLinkBtn" type="button">Email me a secure sign-in link</button>
+          <p id="loginMessage" class="form-message" aria-live="polite"></p>
+        </form>
+
+        <form id="magicCodeForm" class="login-form hidden">
+          <label>
+            Email
+            <input id="magicCodeEmail" type="email" autocomplete="email" placeholder="name@steadyhandsop.com" required>
+          </label>
+          <label>
+            One-time sign-in code
+            <input id="magicCode" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="Code from your email" required>
+          </label>
+          <button class="primary-auth-btn" id="verifyMagicCodeBtn" type="submit">Verify code and sign in</button>
+          <button class="text-button" id="backFromMagicCodeBtn" type="button">Back to sign in</button>
+          <p id="magicCodeMessage" class="form-message" aria-live="polite"></p>
+        </form>
+
+        <form id="forgotForm" class="login-form hidden">
+          <label>
+            Email
+            <input id="forgotEmail" type="email" autocomplete="email" placeholder="name@steadyhandsop.com" required>
+          </label>
+          <button class="primary-auth-btn" type="submit">Send reset link</button>
+          <button class="text-button" id="backToLoginBtn" type="button">Back to sign in</button>
+          <p id="forgotMessage" class="form-message" aria-live="polite"></p>
+        </form>
+
+        <form id="firstLoginForm" class="login-form hidden">
+          <label>
+            Display name
+            <input id="displayName" type="text" autocomplete="name" placeholder="How your name should appear" maxlength="80" required>
+          </label>
+
+          <label>
+            New password
+            <div class="password-wrap">
+              <input id="firstNewPassword" type="password" autocomplete="new-password" placeholder="New password" required>
+              <button class="icon-btn password-toggle" type="button" data-target="firstNewPassword" aria-label="Show password" title="Show password"></button>
+              <button class="icon-btn copy-password" type="button" data-target="firstNewPassword" aria-label="Copy password" title="Copy password"></button>
+            </div>
+          </label>
+
+          <label>
+            Confirm new password
+            <div class="password-wrap">
+              <input id="firstConfirmPassword" type="password" autocomplete="new-password" placeholder="Confirm new password" required>
+              <button class="icon-btn password-toggle" type="button" data-target="firstConfirmPassword" aria-label="Show password" title="Show password"></button>
+              <button class="icon-btn copy-password" type="button" data-target="firstConfirmPassword" aria-label="Copy password" title="Copy password"></button>
+            </div>
+          </label>
+
+          <div class="password-hint">Use at least 8 characters.</div>
+          <button class="primary-auth-btn" type="submit">Finish setup</button>
+          <p id="firstLoginMessage" class="form-message" aria-live="polite"></p>
+        </form>
+
+        <form id="resetForm" class="login-form hidden">
+          <label>
+            New password
+            <div class="password-wrap">
+              <input id="resetPassword" type="password" autocomplete="new-password" placeholder="New password" required>
+              <button class="icon-btn password-toggle" type="button" data-target="resetPassword" aria-label="Show password" title="Show password"></button>
+              <button class="icon-btn copy-password" type="button" data-target="resetPassword" aria-label="Copy password" title="Copy password"></button>
+            </div>
+          </label>
+
+          <label>
+            Confirm new password
+            <div class="password-wrap">
+              <input id="resetConfirmPassword" type="password" autocomplete="new-password" placeholder="Confirm new password" required>
+              <button class="icon-btn password-toggle" type="button" data-target="resetConfirmPassword" aria-label="Show password" title="Show password"></button>
+              <button class="icon-btn copy-password" type="button" data-target="resetConfirmPassword" aria-label="Copy password" title="Copy password"></button>
+            </div>
+          </label>
+
+          <div class="password-hint">Use at least 8 characters.</div>
+          <button class="primary-auth-btn" type="submit">Change password</button>
+          <p id="resetMessage" class="form-message" aria-live="polite"></p>
+        </form>
+
+        <p class="small-note">Secure company email access.</p>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="app.js?v=2026.12.28.1"></script>
+  <script src="update-manager.js?v=2026.12.28.1" defer></script>
+</body>
+</html>
 

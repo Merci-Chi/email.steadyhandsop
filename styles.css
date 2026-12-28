@@ -1,0 +1,1582 @@
+*{box-sizing:border-box}
+:root{--green:#111e2d;--green2:#243749;--green3:#3b5369;--gold:#7da5cd;--cream:#f4f6f9;--paper:#fff;--ink:#1c2732;--muted:#687583;--line:#dce3eb;--soft:#f1f4f7;--danger:#a13d35;--shadow:0 18px 55px rgba(8,23,13,.15)}
+html,body{margin:0;min-height:100%;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:var(--ink);background:var(--cream);-webkit-text-size-adjust:100%;touch-action:pan-x pan-y}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+a{color:inherit}
+
+.login-page{min-height:100vh;background:linear-gradient(135deg,#101923,#243749);display:grid;place-items:center;padding:24px}
+.login-wrap{width:min(100%,460px)}
+.login-card{background:#fff;border:1px solid rgba(215,179,96,.28);border-radius:18px;box-shadow:var(--shadow);text-align:center;overflow:hidden}
+.login-brand-header{background:linear-gradient(90deg,#1c2b3a 0%,#111e2d 55%,#243749 100%);padding:16px 20px;border-bottom:1px solid rgba(255,255,255,.08)}
+.login-card-body{padding:28px 34px 34px}
+.brand{display:inline-flex;justify-content:center;margin-bottom:0;text-decoration:none}
+.login-header-brand{display:flex;align-items:center;justify-content:flex-start;gap:12px;text-decoration:none;width:100%}
+.login-main-logo{width:52px;height:52px;object-fit:contain;display:block;flex:0 0 auto;filter:drop-shadow(0 3px 10px rgba(0,0,0,.18))}
+.login-brand-images{display:flex;flex-direction:column;min-width:0;flex:1;max-width:300px}
+.login-form button:disabled{opacity:.7;cursor:wait}
+
+.brand-full{width:min(100%,320px);flex-direction:column;align-items:center;gap:0}
+.brand-text{width:100%;max-width:300px;height:auto;object-fit:contain;display:block}
+.brand-slogan-row{display:flex;align-items:flex-end;justify-content:center;width:100%;margin-top:-10px}
+.brand-slogan{width:78%;max-width:235px;height:auto;object-fit:contain}
+.brand-leaf{width:42px;height:42px;object-fit:contain;margin-left:4px;margin-bottom:-5px;transform:rotate(70deg)}
+.eyebrow{text-transform:uppercase;letter-spacing:.16em;font-size:11px;font-weight:900;color:#63705f}
+.eyebrow.dark{color:#788178}
+.login-card h1{margin:4px 0 6px;font-size:34px;color:var(--green)}
+.subtext{margin:0 0 28px;color:var(--muted)}
+.login-form{text-align:left;display:grid;gap:15px}
+.login-form label,.compose-modal label{display:grid;gap:7px;font-size:13px;font-weight:800;color:#394239}
+input,select,textarea{width:100%;border:1px solid #ccd5cc;border-radius:9px;background:#fff;color:var(--ink);outline:none;transition:.15s border-color,.15s box-shadow}
+input,select{height:44px;padding:0 12px}
+textarea{padding:12px;resize:vertical}
+input:focus,select:focus,textarea:focus{border-color:#67856b;box-shadow:0 0 0 3px rgba(47,77,53,.12)}
+.login-form button,.compose{border:0;border-radius:9px;background:var(--green2);color:#fff;font-weight:900;padding:13px 16px}
+.login-form button:hover,.compose:hover{background:#21482d}
+.form-message{min-height:18px;margin:0;text-align:center;font-size:13px;color:var(--danger)}
+.preview-link{display:inline-block;margin-top:12px;color:#2f5a38;font-size:13px;font-weight:800}
+.small-note{font-size:12px;color:#8b948b;margin:18px 0 0}
+
+.topbar{height:78px;background:linear-gradient(90deg,#1c2b3a,#111e2d 58%,#243749);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 22px;border-bottom:1px solid rgba(255,255,255,.08)}
+.topbar-brand{display:flex;align-items:center;gap:14px;text-decoration:none;color:#fff;min-width:0}
+.topbar-brand-images{display:flex;flex-direction:column;width:300px;min-width:0}
+.topbar-brand-text{width:100%;height:auto;object-fit:contain;display:block}
+.topbar-slogan-row{display:flex;align-items:flex-end;margin-top:-9px}
+.topbar-brand-slogan{width:78%;height:auto;object-fit:contain}
+.topbar-brand-leaf{width:34px;height:34px;object-fit:contain;margin-left:3px;margin-bottom:-5px;transform:rotate(70deg)}
+.topbar-email-label{font-size:26px;color:#eef4ed;font-weight:900;border-left:1px solid rgba(255,255,255,.18);padding-left:16px;line-height:1}
+.topbar-actions{display:flex;align-items:center;gap:14px}
+.topbar-corner-logo{width:52px;height:52px;object-fit:contain;display:block;filter:drop-shadow(0 3px 10px rgba(0,0,0,.18))}
+.signout{text-decoration:none;font-size:13px;font-weight:800;color:#eef4ed;border:1px solid rgba(255,255,255,.16);padding:9px 12px;border-radius:8px;white-space:nowrap}
+
+.mail-page{min-height:100vh;min-height:100dvh;background:#eef2f6;overflow:hidden}
+.mail-shell{height:calc(100vh - 78px);height:calc(100dvh - 78px);display:grid;grid-template-columns:260px minmax(340px,440px) 1fr;background:#fff;min-height:0}
+.sidebar{border-right:1px solid var(--line);padding:18px 14px;background:#f7f9f7;overflow-y:auto;overflow-x:hidden;min-height:0;-webkit-overflow-scrolling:touch}
+.compose{width:100%;margin-bottom:22px;display:flex;align-items:center;justify-content:center;gap:10px}
+.btn-icon,.folder-icon,.account-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+.btn-icon svg,.folder-icon svg,.account-icon svg{width:18px;height:18px;display:block}
+.mailbox-title{text-transform:uppercase;letter-spacing:.11em;font-size:10px;font-weight:900;color:#899289;margin:0 8px 8px}
+.account-list{display:grid;gap:4px}
+.account-btn{border:0;background:transparent;text-align:left;border-radius:8px;padding:10px;color:#3a433a}
+.account-btn strong{display:block;font-size:13px}
+.account-btn span{display:block;font-size:11px;color:#7a847a;margin-top:2px;overflow:hidden;text-overflow:ellipsis}
+.account-btn.active{background:#e6eee7;color:#243749}
+.account-btn.active span{color:#59715c}
+.folder-list{border-top:1px solid var(--line);margin-top:18px;padding-top:14px;display:grid;gap:3px}
+.folder{border:0;background:transparent;text-align:left;padding:9px 10px;border-radius:7px;color:#596259;font-weight:700}
+.folder.active{background:#edf2ed;color:#16371f}
+.inbox-panel{border-right:1px solid var(--line);display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.inbox-head{padding:18px;border-bottom:1px solid var(--line);display:block}
+.inbox-head h1{font-size:24px;margin:2px 0;color:#19311f}
+.inbox-head p{font-size:12px;color:#7d877d;margin:0}
+.inbox-actions{display:flex;align-items:center;gap:7px;flex-wrap:nowrap;margin-top:12px;min-width:0;overflow-x:auto;overflow-y:visible;scrollbar-width:none;-ms-overflow-style:none}
+.inbox-actions input{height:38px;flex:0 0 210px;min-width:180px}
+.inbox-actions button{width:38px;height:38px;border:1px solid #ccd4cc;background:#fff;border-radius:8px;color:#415041;display:inline-flex;align-items:center;justify-content:center}.inbox-actions button svg{width:18px;height:18px;display:block}
+.message-list{overflow-y:auto;overflow-x:hidden;flex:1;min-height:0;-webkit-overflow-scrolling:touch}
+.message-row{width:100%;border:0;border-bottom:1px solid #edf0ed;background:#fff;text-align:left;padding:14px 16px;display:grid;grid-template-columns:1fr auto;gap:6px 10px}
+.message-row:hover,.message-row.active{background:#f4f7f4}
+.message-row.unread{background:#fbfcfb}
+.message-row.unread .sender,.message-row.unread .subject{font-weight:900}
+.sender{font-size:13px;color:#243024}
+.time{font-size:11px;color:#8b948b}
+.subject{font-size:13px;color:#374137;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.snippet{grid-column:1/-1;font-size:12px;color:#788178;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reader-panel{min-width:0;min-height:0;background:#fff;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+.empty-reader{height:100%;display:grid;place-content:center;text-align:center;color:#8d968d;gap:6px}
+.mail-icon{width:44px;height:44px;color:#96a496;margin:0 auto}.mail-icon svg{width:100%;height:100%;display:block}
+.empty-reader strong{color:#526052}
+.reader{padding:28px;max-width:850px;margin:0 auto}
+.reader h2{margin:8px 0 8px;font-size:25px;color:#1b3020}
+.reader-meta{font-size:12px;color:#7e887e;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.reader-body{font-size:14px;line-height:1.65;color:#303930;white-space:pre-wrap;padding-top:20px}
+.modal-backdrop{position:fixed;inset:0;background:rgba(7,17,10,.48);display:grid;place-items:center;padding:18px;z-index:30;overflow:auto;-webkit-overflow-scrolling:touch}
+.hidden{display:none}
+.compose-modal{width:min(680px,100%);max-height:calc(100dvh - 36px);overflow:auto;-webkit-overflow-scrolling:touch;background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:18px;display:grid;gap:12px}
+.compose-head{display:flex;justify-content:space-between;align-items:center;color:#243749}
+.compose-head button{border:0;background:transparent;font-size:28px;color:#687268}
+.compose-modal textarea{min-height:220px}
+.compose-actions{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.compose-actions span{font-size:11px;color:#879087}
+.compose-actions button{border:0;border-radius:8px;background:var(--green2);color:#fff;font-weight:900;padding:10px 22px}
+
+@media(max-width:900px){
+  .topbar-brand-images{width:220px}
+  .topbar-email-label{font-size:22px}
+  .mail-shell{grid-template-columns:210px 1fr;position:relative}
+  .reader-panel{display:none}
+  .reader-panel.mobile-open{display:block;position:absolute;inset:0;z-index:12;background:#fff;overflow:auto;-webkit-overflow-scrolling:touch}
+  .reader-panel.mobile-open .mobile-reader-back{display:inline-flex;align-items:center}
+  .inbox-panel{border-right:0}
+  .reader{padding:22px 20px;max-width:none}
+}
+@media(max-width:650px){
+  .topbar{height:64px;padding:0 10px;padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+  .topbar-left{gap:8px;min-width:0}
+  .topbar-main-logo{width:34px;height:34px}
+  .topbar-brand-images{width:min(46vw,150px)}
+  .topbar-email-label{display:none}
+  .topbar-brand-leaf{width:22px;height:22px}
+  .signout{font-size:12px;padding:8px 9px}
+  .mail-shell{height:calc(100vh - 64px);height:calc(100dvh - 64px);grid-template-columns:1fr}
+  .sidebar{display:none}
+  .inbox-head{align-items:flex-start;flex-direction:column;padding:14px}
+  .inbox-head h1{font-size:22px}
+  .inbox-actions{width:100%;gap:6px}
+  .inbox-actions input{flex:1;width:auto;min-width:0}
+  .message-row{padding:12px 14px}
+  .reader{padding:16px 14px calc(24px + env(safe-area-inset-bottom))}
+  .reader h2{font-size:21px;line-height:1.2;overflow-wrap:anywhere}
+  .reader-meta{font-size:11px;overflow-wrap:anywhere}
+  .rich-message-body{padding-top:12px}
+  .email-frame{min-height:calc(100dvh - 230px)}
+  .email-attachment{width:calc(50% - 5px);min-width:0}
+  .modal-backdrop{place-items:start center;padding:10px;padding-top:max(10px,env(safe-area-inset-top));padding-bottom:max(10px,env(safe-area-inset-bottom))}
+  .compose-modal{width:100%;max-height:calc(100dvh - 20px);padding:14px;border-radius:12px;gap:10px}
+  .compose-modal textarea{min-height:180px}
+  .compose-actions{position:sticky;bottom:0;background:#fff;padding-top:8px}
+  .login-page{padding:14px;min-height:100dvh}
+  .login-brand-header{padding:14px 16px}
+  .login-main-logo{width:44px;height:44px}
+  .login-header-brand{gap:10px}
+  .login-brand-images{max-width:260px}
+  .login-card-body{padding:24px 20px 26px}
+}
+@media(max-width:380px){
+  .topbar-brand-images{width:128px}
+  .signout{padding:7px 8px}
+  .compose-actions{gap:8px}
+  .compose-actions button{padding:10px 16px}
+  .email-attachment{width:100%}
+}
+
+/* Mail account row + top-left branding */
+.topbar-left{display:flex;align-items:center;gap:12px;min-width:0}
+.topbar-main-logo{width:54px;height:54px;object-fit:contain;display:block;flex:0 0 auto;filter:drop-shadow(0 3px 10px rgba(0,0,0,.18))}
+.account-btn{display:flex;align-items:center;gap:10px;width:100%}
+.account-icon{width:20px;height:20px;color:#667466}
+.account-btn.active .account-icon{color:#243749}
+.account-copy{display:block;min-width:0;flex:1}
+.account-copy strong{display:block}
+.account-copy>span{display:block}
+.folder{display:flex;align-items:center;gap:10px;width:100%}
+.folder-icon{width:19px;height:19px}
+.folder-icon svg{width:19px;height:19px}
+.no-access{padding:10px 8px;font-size:12px;color:#7a847a}
+
+
+/* Auth upgrades */
+.password-wrap{position:relative;display:grid;grid-template-columns:1fr 42px 42px;align-items:center}
+.password-wrap input{grid-column:1/-1;padding-right:88px}
+.password-wrap .icon-btn{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:34px;padding:0;border:0;background:transparent;color:#526052;display:grid;place-items:center;border-radius:7px}
+.password-wrap .icon-btn:hover{background:#eef3ee}
+.password-wrap .icon-btn svg{width:18px;height:18px}
+.password-wrap .password-toggle{right:42px}
+.password-wrap .copy-password{right:6px}
+.primary-auth-btn{width:100%}
+.text-button{border:0!important;background:transparent!important;color:#31573a!important;padding:3px 0!important;font-size:13px!important;font-weight:800!important;text-align:center}
+.text-button:hover{text-decoration:underline}
+.password-hint{font-size:11px;color:#7e887e;margin-top:-6px}
+.form-message.success{color:#2f6b3c}
+
+
+/* Rich email reader */
+.reader-rich{max-width:1000px}
+.rich-message-body{padding-top:16px}
+.email-frame{width:100%;min-height:560px;border:0;background:#fff;display:block}
+.email-attachments{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
+.email-attachments-title{font-size:11px;text-transform:uppercase;letter-spacing:.12em;font-weight:900;color:#778177;margin-bottom:10px}
+.email-attachment-list{display:flex;flex-wrap:wrap;gap:10px}
+.email-attachment{width:150px;min-height:76px;border:1px solid var(--line);border-radius:10px;padding:8px;text-decoration:none;color:#324032;background:#fafcfa;display:flex;flex-direction:column;gap:7px;justify-content:center}
+.email-attachment img{width:100%;height:90px;object-fit:cover;border-radius:6px;background:#eef2ee}
+.email-attachment span{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.attachment-file-icon{font-size:24px!important;text-align:center}
+.muted-email-body{color:#7e887e}
+
+
+/* Mobile mailbox refinements */
+.mobile-reader-back{display:none;border:0;background:#eef3ee;color:#243749;font-weight:800;border-radius:8px;padding:9px 12px;margin:0 0 14px}
+.reader-panel,.message-list,.sidebar,.compose-modal{overscroll-behavior:contain}
+.reader img,.reader video,.reader canvas,.reader svg{max-width:100%;height:auto}
+.reader table{max-width:100%;overflow-wrap:anywhere}
+
+
+/* Account navigation + account pages */
+.topbar-nav{display:flex;align-items:center;gap:4px}
+.topbar-tab{text-decoration:none;font-size:12px;font-weight:800;color:#dfe9df;padding:8px 10px;border-radius:8px;white-space:nowrap}
+.topbar-tab:hover,.topbar-tab.active{background:rgba(255,255,255,.12);color:#fff}
+.account-page{min-height:100vh;min-height:100dvh;background:#eef2f6}
+.account-page-main{width:min(920px,calc(100% - 32px));margin:32px auto;padding-bottom:40px}
+.account-page-head{margin-bottom:20px}
+.account-page-head h1{margin:4px 0 6px;color:#19311f;font-size:30px}
+.account-page-head p{margin:0;color:#687583}
+.account-card{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 35px rgba(8,23,13,.08);padding:22px;margin-bottom:18px}
+.account-card h2{margin:0 0 6px;color:#19311f;font-size:19px}
+.account-card-subtext{margin:0 0 18px;color:#768076;font-size:13px}
+.account-form{display:grid;gap:16px}
+.account-form label{display:grid;gap:7px;font-size:13px;font-weight:800;color:#394239}
+.account-form button,.account-primary-btn{border:0;border-radius:9px;background:var(--green2);color:#fff;font-weight:900;padding:12px 16px;width:max-content}
+.account-form button:disabled{opacity:.65;cursor:wait}
+.account-message{min-height:18px;margin:0;font-size:13px;color:var(--danger)}
+.account-message.success{color:#2f6b3c}
+.email-account-row{display:flex;align-items:center;justify-content:space-between;gap:18px;border:1px solid var(--line);border-radius:11px;padding:16px;background:#fbfcfb}
+.email-account-copy{min-width:0}
+.email-account-copy strong{display:block;color:#263326;font-size:14px;margin-bottom:3px}
+.email-account-copy span{display:block;color:#768076;font-size:12px;overflow-wrap:anywhere}
+.email-badge{font-size:11px;font-weight:900;color:#2f5a38;background:#e7f0e8;padding:6px 9px;border-radius:999px;white-space:nowrap}
+.readonly-field{background:#f4f6f4;color:#687268}
+.account-help{font-size:12px;line-height:1.55;color:#7a847a;margin:14px 0 0}
+@media(max-width:760px){
+  .topbar-actions{gap:6px}
+  .topbar-nav{gap:2px}
+  .topbar-tab{font-size:11px;padding:7px 7px}
+  .account-page-main{width:min(100% - 20px,920px);margin:20px auto}
+}
+@media(max-width:650px){
+  .topbar-brand{display:none}
+  .topbar-left{flex:0 0 auto}
+  .topbar-main-logo{width:34px;height:34px}
+  .topbar-actions{flex:1;justify-content:flex-end;min-width:0}
+  .topbar-nav{min-width:0}
+  .topbar-tab{padding:7px 6px}
+  .signout{padding:7px 7px}
+  .account-page-main{margin:16px auto}
+  .account-card{padding:18px}
+  .email-account-row{align-items:flex-start}
+}
+
+
+/* Left-side account navigation */
+.utility-nav{border-top:1px solid var(--line);margin-top:18px;padding-top:14px;display:grid;gap:3px}
+.utility-link{display:flex;align-items:center;gap:10px;width:100%;text-decoration:none;text-align:left;padding:9px 10px;border-radius:7px;color:#596259;font-weight:700;font-size:13px}
+.utility-link:hover,.utility-link.active{background:#edf2ed;color:#16371f}
+.utility-icon{width:19px;height:19px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+.utility-icon svg{width:19px;height:19px;display:block}
+.account-shell{height:calc(100vh - 78px);height:calc(100dvh - 78px);display:grid;grid-template-columns:260px minmax(0,1fr);background:#eef2f6}
+.account-sidebar{border-right:1px solid var(--line);padding:18px 14px;background:#f7f9f7;overflow:auto}
+.account-sidebar .utility-nav{margin-top:0}
+.account-shell .account-page-main{width:min(920px,calc(100% - 32px));margin:32px auto;padding-bottom:40px;overflow:auto}
+@media(max-width:900px){
+  .account-shell{grid-template-columns:210px minmax(0,1fr)}
+}
+@media(max-width:650px){
+  .account-shell{height:auto;min-height:calc(100dvh - 64px);display:block}
+  .account-sidebar{border-right:0;border-bottom:1px solid var(--line);padding:10px;background:#f7f9f7}
+  .account-sidebar .utility-nav{border-top:0;padding-top:0;grid-template-columns:repeat(3,1fr);gap:6px}
+  .account-sidebar .utility-link{justify-content:center;padding:9px 6px;font-size:11px}
+  .account-sidebar .utility-link span:last-child{white-space:nowrap}
+}
+
+
+/* Keep utility links fixed in the same sidebar position */
+.sidebar,.account-sidebar{display:flex;flex-direction:column}
+.sidebar .utility-nav,.account-sidebar .utility-nav{margin-top:auto}
+@media(max-width:650px){
+  .account-sidebar{display:block}
+  .account-sidebar .utility-nav{margin-top:0;grid-template-columns:repeat(2,1fr)}
+}
+
+
+/* Always fully hide permission-gated UI */
+[hidden]{display:none!important}
+
+
+/* Mobile slide-out mailbox menu */
+.mobile-menu-btn,.mobile-sidebar-head{display:none}
+.mobile-menu-overlay{display:none}
+@media(max-width:650px){
+  .mobile-menu-btn{
+    display:inline-flex;flex-direction:column;justify-content:center;align-items:center;
+    width:40px;height:40px;padding:0;border:0;border-radius:9px;background:transparent;color:#fff;
+    flex:0 0 auto;gap:4px
+  }
+  .mobile-menu-btn span{display:block;width:20px;height:2px;border-radius:999px;background:currentColor}
+  .mobile-menu-btn:active{background:rgba(255,255,255,.1)}
+  .topbar-left{gap:6px}
+  .mobile-sidebar-head{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:2px 2px 14px;margin-bottom:4px;border-bottom:1px solid var(--line);
+    color:#243749
+  }
+  .mobile-sidebar-head strong{font-size:15px}
+  .mobile-menu-close{
+    width:36px;height:36px;border:0;border-radius:9px;background:#edf2ed;color:#243749;
+    font-size:27px;line-height:1;display:grid;place-items:center
+  }
+  .mail-shell{position:relative;overflow:hidden}
+  .sidebar{
+    display:flex!important;position:fixed;z-index:60;left:0;top:64px;bottom:0;
+    width:min(86vw,320px);max-width:320px;padding:14px;background:#f7f9f7;
+    border-right:1px solid var(--line);box-shadow:14px 0 36px rgba(8,23,13,.18);
+    transform:translateX(-105%);transition:transform .22s ease;visibility:hidden;
+    overflow-y:auto;-webkit-overflow-scrolling:touch;
+    padding-bottom:max(18px,env(safe-area-inset-bottom))
+  }
+  .sidebar.mobile-open{transform:translateX(0);visibility:visible}
+  .mobile-menu-overlay{
+    display:block;position:fixed;z-index:55;inset:64px 0 0;
+    background:rgba(7,17,10,.42);opacity:0;transition:opacity .18s ease
+  }
+  .mobile-menu-overlay.show{opacity:1}
+  .mobile-menu-overlay[hidden]{display:none!important}
+  body.mobile-menu-open{overflow:hidden}
+  .sidebar .utility-nav{margin-top:auto}
+  .sidebar .compose{min-height:46px}
+  .sidebar .account-btn,.sidebar .folder,.sidebar .utility-link{min-height:44px}
+  .mail-page .inbox-panel,.mail-page .reader-panel{min-width:0}
+  .inbox-panel{width:100%}
+  .inbox-head{gap:10px}
+  .message-list{-webkit-overflow-scrolling:touch}
+  .message-row{min-height:64px}
+}
+
+
+/* Independent scrolling + mobile message page */
+@media(max-width:650px){
+  .mail-page{overflow:auto}
+  .mail-shell{
+    height:auto!important;
+    min-height:calc(100dvh - 64px);
+    display:block;
+    overflow:visible!important;
+    background:#fff
+  }
+  .inbox-panel{
+    min-height:calc(100dvh - 64px);
+    height:auto;
+    overflow:visible
+  }
+  .message-list{
+    overflow:visible;
+    flex:none
+  }
+  .sidebar{
+    overflow-y:auto!important;
+    overscroll-behavior:contain
+  }
+  .reader-panel.mobile-open{
+    position:fixed!important;
+    top:64px!important;
+    right:0!important;
+    bottom:0!important;
+    left:0!important;
+    z-index:50!important;
+    display:block!important;
+    overflow-y:auto!important;
+    overflow-x:hidden!important;
+    background:#fff
+  }
+  .reader-panel.mobile-open .reader{
+    min-height:100%;
+    padding-top:14px
+  }
+  .reader-panel.mobile-open .mobile-reader-back{
+    position:sticky;
+    top:0;
+    z-index:2;
+    display:inline-flex;
+    background:#eef3ee
+  }
+}
+
+
+/* Message actions */
+.message-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.message-action-btn{border:1px solid #cfd8cf;background:#fff;color:#27402c;border-radius:8px;padding:9px 12px;font-weight:800;font-size:12px}
+.message-action-btn:hover{background:#f0f4f0}
+.message-action-btn.danger{color:#8d342e;border-color:#dfc2bf}
+.message-action-btn.danger:hover{background:#fbefee}
+.message-action-btn:disabled{opacity:.6;cursor:wait}
+@media(max-width:650px){
+  .message-actions{position:sticky;top:0;z-index:3;background:#fff;padding:6px 0 10px;margin-bottom:12px}
+  .message-action-btn{flex:1;min-width:90px;min-height:42px}
+}
+
+
+/* Batch 1 inbox state + actions */
+.message-row-wrap{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:stretch;border-bottom:1px solid #edf0ed;background:#fff}
+.message-row-wrap .message-row{border-bottom:0}
+.message-row-wrap.unread{background:#fbfcfb}
+.message-star{border:0;background:transparent;color:#aeb6ae;font-size:19px;display:grid;place-items:center;padding:0}
+.message-star:hover{background:#f4f7f4;color:#7d897d}
+.message-star.active{color:#b88a21}
+.message-row.unread .sender,.message-row.unread .subject{font-weight:900}
+@media(max-width:650px){
+  .message-row-wrap{grid-template-columns:40px minmax(0,1fr)}
+  .message-star{font-size:21px}
+  .message-actions{overflow-x:auto;flex-wrap:nowrap;padding-bottom:8px;-webkit-overflow-scrolling:touch}
+  .message-action-btn{flex:0 0 auto;min-width:auto}
+}
+
+
+/* Batch 2 selection + swipe actions */
+.bulk-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--line);background:#f7faf7;position:sticky;top:0;z-index:8}
+.bulk-toolbar[hidden]{display:none!important}
+.bulk-toolbar strong{font-size:12px;color:#29402f;margin-right:2px}
+.bulk-toolbar button{border:1px solid #ccd6cc;background:#fff;color:#29402f;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:800}
+.bulk-toolbar button:hover{background:#eef3ee}
+.bulk-toolbar button.danger{color:#8d342e;border-color:#dfc2bf}
+.bulk-close{font-size:18px!important;line-height:1;padding:6px 10px!important}
+.bulk-actions{display:flex;gap:6px;flex-wrap:wrap}
+.bulk-toolbar button:disabled{opacity:.55;cursor:wait}
+
+.message-swipe-shell{position:relative;overflow:hidden;background:#fff}
+.swipe-action{position:absolute;top:0;bottom:0;width:88px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#fff;z-index:0}
+.swipe-action-read{left:0;background:#476b4f}
+.swipe-action-delete{right:0;background:#9b3e36}
+.message-row-wrap{position:relative;z-index:1;transition:transform .18s ease;background:#fff;grid-template-columns:38px 38px minmax(0,1fr)}
+.message-row-wrap.selected{background:#edf4ee}
+.message-row-wrap.selected .message-row{background:#edf4ee}
+.message-select{width:38px;overflow:hidden;padding:0;border:0;background:transparent;display:grid;place-items:center}
+.message-select.show{width:38px}
+.selection-dot{width:21px;height:21px;border:1.5px solid #91a091;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:900;color:#fff}
+.message-row-wrap.selected .selection-dot{background:#31573a;border-color:#31573a}
+@media(max-width:650px){
+  .bulk-toolbar{top:64px;position:sticky;overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch}
+  .bulk-actions{flex-wrap:nowrap}
+  .bulk-toolbar button{flex:0 0 auto}
+  .message-row-wrap{grid-template-columns:40px 40px minmax(0,1fr)}
+  .message-select,.message-select.show{width:40px}
+  .message-swipe-shell{touch-action:pan-y}
+}
+
+
+/* Batch 3 compose upgrades */
+.compose-recipient-toggle{display:flex;justify-content:flex-end;gap:8px;margin-top:-4px}
+.compose-recipient-toggle button{border:0;background:transparent;color:#31573a;font-size:12px;font-weight:900;padding:4px 6px;border-radius:6px}
+.compose-recipient-toggle button:hover{background:#eef3ee}
+.recipient-field{position:relative}
+.compose-extra-recipient.hidden{display:none!important}
+.recipient-suggestions{position:absolute;z-index:80;left:0;right:0;top:100%;margin-top:4px;background:#fff;border:1px solid #d7dfd7;border-radius:9px;box-shadow:0 12px 30px rgba(8,23,13,.14);max-height:210px;overflow-y:auto;padding:5px}
+.recipient-suggestions[hidden]{display:none!important}
+.recipient-suggestions button{width:100%;border:0;background:#fff;color:#2e3e31;text-align:left;padding:9px 10px;border-radius:7px;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.recipient-suggestions button:hover,.recipient-suggestions button:focus{background:#eef4ee;outline:none}
+.compose-draft-note{min-height:16px;font-size:11px;color:#7d887d;margin-top:-4px}
+#signatureText{min-height:130px;line-height:1.5}
+@media(max-width:650px){
+  .compose-recipient-toggle{position:sticky;top:0;background:#fff;z-index:2;padding:2px 0}
+  .recipient-suggestions{position:fixed;left:12px;right:12px;top:auto;max-height:180px}
+  #signatureText{min-height:150px}
+}
+
+
+/* Batch 4 mailbox organization */
+.folder-count{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#dfe9df;color:#26402d;font-size:10px;font-weight:900;display:inline-flex!important;align-items:center;justify-content:center}
+.folder-count[hidden]{display:none!important}
+.mail-filter{height:38px;min-width:138px;padding:0 30px 0 10px;border-radius:8px;font-size:12px}
+.message-move-select,.bulk-move-select{height:36px;border:1px solid #cfd8cf;background:#fff;color:#27402c;border-radius:8px;padding:0 28px 0 10px;font-size:12px;font-weight:800}
+.bulk-move-select{height:34px}
+.folder-icon{font-style:normal;font-weight:900}
+@media(max-width:650px){
+  .inbox-actions{flex-wrap:wrap}
+  .mail-filter{order:2;width:100%;min-width:0}
+  .inbox-actions input{order:1}
+  .inbox-actions #refreshBtn{order:1}
+  .message-move-select{flex:0 0 auto;min-width:108px}
+}
+
+
+/* Batch 5 search, paging, sorting, pull refresh */
+.mail-sort{height:38px;min-width:122px;padding:0 30px 0 10px;border-radius:8px;font-size:12px}
+.load-more-wrap{padding:10px 14px;border-top:1px solid var(--line);background:#fafcfa;text-align:center}
+.load-more-wrap[hidden]{display:none!important}
+.load-more-wrap button{border:1px solid #cfd8cf;background:#fff;color:#27402c;border-radius:8px;padding:9px 18px;font-size:12px;font-weight:900}
+.load-more-wrap button:hover{background:#eef3ee}
+.load-more-wrap button:disabled{opacity:.55;cursor:wait}
+.pull-refresh-indicator{display:none;text-align:center;padding:8px 12px;font-size:11px;font-weight:900;color:#536453;background:#eef4ee;border-bottom:1px solid var(--line)}
+.pull-refresh-indicator[hidden]{display:none!important}
+@media(max-width:650px){
+  .mail-sort{order:2;width:calc(50% - 3px);min-width:0}
+  .mail-filter{order:2;width:calc(50% - 3px)}
+  .pull-refresh-indicator:not([hidden]){display:block;position:sticky;top:64px;z-index:7}
+  .load-more-wrap{position:relative;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+}
+
+
+/* Batch 6 attachments */
+.compose-attachments{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.attachment-add-btn{border:1px solid #cfd8cf;background:#fff;color:#27402c;border-radius:8px;padding:8px 11px;font-size:12px;font-weight:900}
+.attachment-add-btn:hover{background:#eef3ee}
+.attachment-help{font-size:11px;color:#7d887d}
+.compose-attachment-list{display:flex;flex-wrap:wrap;gap:8px}
+.compose-attachment-chip{display:flex;align-items:center;gap:8px;border:1px solid #d7dfd7;background:#f8faf8;border-radius:9px;padding:7px 8px;max-width:100%}
+.attachment-chip-copy{display:flex;flex-direction:column;min-width:0}
+.attachment-chip-copy strong{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}
+.attachment-chip-copy small{font-size:10px;color:#7d887d}
+.compose-attachment-chip button{border:0;background:transparent;color:#7d887d;font-size:16px;line-height:1}
+.reader-attachments{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+.reader-attachments h3{font-size:13px;margin:0 0 10px;color:#2d3d31}
+.reader-attachments h3 span{font-weight:700;color:#7d887d}
+.reader-attachment-grid{display:grid;gap:8px}
+.reader-attachment-card{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid #dce3dc;border-radius:10px;padding:10px;background:#fafcfa}
+.reader-attachment-info{display:flex;flex-direction:column;min-width:0}
+.reader-attachment-info strong{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reader-attachment-info span{font-size:10px;color:#7d887d}
+.reader-attachment-actions{display:flex;gap:6px;flex:0 0 auto}
+.reader-attachment-actions button{border:1px solid #cfd8cf;background:#fff;border-radius:7px;padding:7px 9px;font-size:11px;font-weight:800;color:#27402c}
+.attachment-preview-modal{z-index:120}
+.attachment-preview-card{width:min(900px,94vw);height:min(760px,88vh);background:#fff;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.24)}
+.attachment-preview-body{flex:1;min-height:0;display:grid;place-items:center;background:#f4f6f4;overflow:auto}
+.attachment-preview-image{max-width:100%;max-height:100%;object-fit:contain}
+.attachment-preview-pdf{width:100%;height:100%;border:0;background:#fff}
+.attachment-no-preview{display:flex;flex-direction:column;gap:6px;text-align:center;color:#536453;padding:30px}
+@media(max-width:650px){
+  .compose-attachment-list{display:grid;grid-template-columns:1fr}
+  .compose-attachment-chip{width:100%}
+  .attachment-chip-copy strong{max-width:70vw}
+  .reader-attachment-card{align-items:flex-start;flex-direction:column}
+  .reader-attachment-actions{width:100%}
+  .reader-attachment-actions button{flex:1}
+  .attachment-preview-card{width:100vw;height:100dvh;border-radius:0}
+}
+
+
+/* Batch 7 PWA notifications + offline */
+.network-banner{position:sticky;top:64px;z-index:75;padding:9px 14px;text-align:center;background:#fff4d6;color:#6d5414;border-bottom:1px solid #ead9a4;font-size:12px;font-weight:900}
+.network-banner[hidden]{display:none!important}
+.notification-settings{display:grid;gap:14px}
+.notification-setting-row{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:12px 0;border-bottom:1px solid #edf0ed}
+.notification-setting-row>span:first-child{display:flex;flex-direction:column;gap:3px;min-width:0}
+.notification-setting-row strong{font-size:13px;color:#263a2b}
+.notification-setting-row small{font-size:11px;color:#7d887d;line-height:1.4}
+.notification-settings>button{justify-self:start;border:1px solid #cfd8cf;background:#fff;color:#27402c;border-radius:8px;padding:9px 12px;font-size:12px;font-weight:900}
+.notification-settings>button:hover{background:#eef3ee}
+@media(max-width:650px){
+  .network-banner{top:64px}
+  .notification-setting-row{align-items:flex-start}
+}
+
+
+/* Batch 8 — threads, snooze, rules, undo */
+.thread-count{font-weight:800;color:#738174;font-size:11px}
+.thread-conversation{display:grid;gap:10px;margin-top:16px}
+.thread-message{border:1px solid #dce3dc;border-radius:11px;background:#fff;overflow:hidden}
+.thread-message.active{border-color:#aebcaf;box-shadow:0 0 0 1px rgba(45,80,52,.06)}
+.thread-message-head{display:flex;justify-content:space-between;gap:14px;padding:10px 12px;background:#f8faf8;border-bottom:1px solid #e8ece8;font-size:11px}
+.thread-message-head strong{font-size:12px;color:#263a2b}
+.thread-message-head span{color:#7d887d;text-align:right}
+.thread-message-meta{padding:8px 12px 0;font-size:10px;color:#7d887d}
+.thread-message-body{padding:12px;overflow-wrap:anywhere;line-height:1.5}
+.undo-send-toast{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:150;display:flex;align-items:center;gap:16px;background:#17291c;color:#fff;padding:11px 12px 11px 16px;border-radius:11px;box-shadow:0 12px 38px rgba(0,0,0,.24);font-size:12px;font-weight:800}
+.undo-send-toast[hidden]{display:none!important}
+.undo-send-toast button{border:0;background:#fff;color:#17331e;border-radius:7px;padding:7px 11px;font-weight:900}
+.mail-rule-list{display:grid;gap:8px;margin-top:14px}
+.mail-rule-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:11px 12px;border:1px solid #dce3dc;border-radius:10px;background:#fafcfa}
+.mail-rule-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+.mail-rule-copy strong{font-size:12px;color:#263a2b}
+.mail-rule-copy span{font-size:10px;color:#718071;line-height:1.4;overflow-wrap:anywhere}
+.mail-rule-actions{display:flex;align-items:center;gap:9px;flex:0 0 auto}
+.mail-rule-actions button{border:1px solid #e1c7c7;background:#fff;color:#8b3232;border-radius:7px;padding:6px 9px;font-size:10px;font-weight:800}
+@media(max-width:650px){
+  .compose-schedule-row{display:grid;grid-template-columns:1fr auto}
+
+  .compose-schedule-row label{min-width:0}
+  .undo-send-toast{width:calc(100% - 28px);justify-content:space-between}
+  .mail-rule-row{align-items:flex-start;flex-direction:column}
+  .mail-rule-actions{width:100%;justify-content:space-between}
+  .thread-message-head{align-items:flex-start;flex-direction:column;gap:3px}
+}
+
+.header-select-all{width:auto!important;min-width:98px!important;padding:0 11px!important;gap:7px;font-size:12px;font-weight:800}
+.header-select-circle{width:19px;height:19px;border:1.5px solid #91a091;border-radius:50%;display:inline-grid;place-items:center;flex:0 0 auto}
+.header-select-all.active .header-select-circle{background:#31573a;border-color:#31573a;box-shadow:inset 0 0 0 4px #31573a}
+#searchInput{display:block!important}
+@media(max-width:900px){
+  .inbox-actions{align-items:stretch}
+  .header-select-all{order:1}
+  #searchInput{order:1;flex:1 1 180px}
+  #refreshBtn{order:1}
+  .mail-sort,.mail-filter{order:2;flex:1 1 140px}
+}
+
+.inbox-actions::-webkit-scrollbar{display:none}
+.inbox-actions>*{flex:0 0 auto}
+.header-select-all{min-width:94px!important}
+.mail-sort{min-width:118px}
+.mail-filter{min-width:126px}
+#refreshBtn{flex:0 0 38px}
+@media(max-width:900px){
+  .inbox-head{display:block}
+  .inbox-actions{margin-top:12px;width:100%;padding-bottom:2px}
+  .header-select-all,#searchInput,#refreshBtn,.mail-sort,.mail-filter{order:initial!important}
+  #searchInput{flex:0 0 200px!important}
+  .mail-sort,.mail-filter{flex:0 0 auto!important;width:auto!important}
+}
+
+/* Compact email-style toolbar */
+.mail-native-state{display:none!important}
+.inbox-actions{overflow:visible!important}
+.toolbar-icon-btn{width:38px!important;height:38px!important;min-width:38px!important;padding:0!important;border:1px solid #ccd4cc;background:#fff;border-radius:8px;color:#415041;display:inline-flex;align-items:center;justify-content:center;position:relative}
+.toolbar-icon-btn:hover{background:#f4f7f4}
+.toolbar-icon-btn svg{width:18px;height:18px;display:block}
+.header-select-all{width:38px!important;min-width:38px!important;padding:0!important}
+.header-select-circle{width:19px;height:19px;border:1.5px solid #91a091;border-radius:50%;display:block}
+.header-select-all.active .header-select-circle{background:#31573a;border-color:#31573a;box-shadow:inset 0 0 0 4px #31573a}
+.mail-toolbar-menu{position:relative;flex:0 0 auto}
+.toolbar-popover{position:absolute;top:44px;left:0;z-index:40;min-width:150px;padding:5px;background:#fff;border:1px solid #d7dfd7;border-radius:9px;box-shadow:0 12px 30px rgba(8,23,13,.14)}
+.toolbar-popover[hidden]{display:none!important}
+.toolbar-popover button{width:100%!important;height:auto!important;border:0!important;background:#fff!important;text-align:left;justify-content:flex-start!important;padding:9px 10px!important;border-radius:7px!important;font-size:12px;font-weight:800;color:#2e3e31}
+.toolbar-popover button:hover{background:#eef4ee!important}
+#searchInput{flex:1 1 180px!important;min-width:140px!important;max-width:none!important}
+@media(max-width:900px){
+  .inbox-actions{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:visible!important;scrollbar-width:none}
+  .inbox-actions::-webkit-scrollbar{display:none}
+  .toolbar-icon-btn{flex:0 0 38px!important}
+  #searchInput{flex:1 1 160px!important;min-width:150px!important}
+  .mail-toolbar-menu{flex:0 0 auto}
+}
+
+/* Force mailbox title above toolbar */
+.inbox-head{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:auto auto!important;
+  align-items:stretch!important;
+  justify-content:stretch!important;
+  gap:12px!important;
+}
+.inbox-head>div:first-child{
+  grid-column:1!important;
+  grid-row:1!important;
+  width:100%!important;
+}
+.inbox-actions{
+  grid-column:1!important;
+  grid-row:2!important;
+  width:100%!important;
+  margin-top:0!important;
+}
+
+.search-match-note{
+  grid-column:1/-1;
+  display:block;
+  margin-top:1px;
+  font-size:10px;
+  font-weight:800;
+  color:#5f735f;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.message-row:has(.search-match-note){
+  row-gap:4px;
+}
+
+/* Reader action toolbar — compact email app style */
+.message-actions{
+  display:grid;
+  gap:8px;
+  margin:0 0 18px;
+  padding-bottom:14px;
+  border-bottom:1px solid var(--line);
+}
+.message-action-row{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.message-action-btn,
+.message-select-action{
+  min-height:40px;
+  border:1px solid #cfd8cf;
+  background:#fff;
+  color:#27402c;
+  border-radius:9px;
+  font-weight:800;
+  font-size:12px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  padding:8px 12px;
+  line-height:1;
+}
+.message-action-btn:hover,
+.message-select-action:hover{
+  background:#f3f7f3;
+}
+.message-action-btn svg,
+.message-select-action svg{
+  width:18px;
+  height:18px;
+  flex:0 0 18px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.9;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+.message-select-action{
+  position:relative;
+  padding-right:8px;
+}
+.message-select-action select{
+  appearance:auto;
+  -webkit-appearance:auto;
+  border:0;
+  outline:0;
+  background:transparent;
+  color:inherit;
+  font:inherit;
+  font-weight:800;
+  min-width:70px;
+  padding:0 2px 0 0;
+  cursor:pointer;
+}
+.message-action-divider{
+  width:1px;
+  height:30px;
+  background:#d8dfd8;
+  margin:0 2px;
+}
+.message-action-btn.danger{
+  color:#b4322d;
+  border-color:#e5b8b4;
+}
+.message-action-btn.danger:hover{
+  background:#fff3f2;
+}
+.message-action-btn:disabled{
+  opacity:.6;
+  cursor:wait;
+}
+@media(max-width:1100px){
+  .message-action-row{
+    gap:6px;
+  }
+  .message-action-btn,
+  .message-select-action{
+    padding:8px 10px;
+  }
+}
+@media(max-width:650px){
+  .message-actions{
+    position:sticky;
+    top:0;
+    z-index:3;
+    background:#fff;
+    padding:6px 0 10px;
+    margin-bottom:12px;
+    overflow-x:auto;
+    display:flex;
+    flex-direction:column;
+    align-items:flex-start;
+    -webkit-overflow-scrolling:touch;
+  }
+  .message-action-row{
+    flex-wrap:nowrap;
+    width:max-content;
+  }
+  .message-action-btn,
+  .message-select-action{
+    flex:0 0 auto;
+    min-width:auto;
+    min-height:40px;
+  }
+}
+
+/* Reader toolbar alignment after removing Snooze/Move */
+.message-action-row-primary,
+.message-action-row-secondary{
+  justify-content:flex-start;
+}
+.message-action-row-secondary{
+  padding-top:0;
+}
+.message-action-row-secondary .message-action-divider{
+  margin-left:2px;
+}
+@media(min-width:901px){
+  .message-action-row-primary,
+  .message-action-row-secondary{
+    flex-wrap:nowrap;
+  }
+}
+
+/* =========================
+   MOBILE QUALITY PASS
+   ========================= */
+@media(max-width:650px){
+  html,body{font-size:16px}
+  body{overflow-x:hidden}
+  button,a,input,select,textarea{touch-action:manipulation}
+  button,.signout,.folder,.utility-link,.account-btn{min-height:44px}
+
+  /* Top bar */
+  .topbar{
+    height:60px;
+    padding-left:max(8px,env(safe-area-inset-left));
+    padding-right:max(8px,env(safe-area-inset-right));
+  }
+  .topbar-main-logo{width:32px;height:32px}
+  .mobile-menu-btn{width:42px;height:42px}
+  .signout{font-size:12px;padding:8px 10px}
+  .topbar-actions{gap:4px}
+  .topbar-nav{
+    max-width:calc(100vw - 110px);
+    overflow-x:auto;
+    scrollbar-width:none;
+    -webkit-overflow-scrolling:touch;
+  }
+  .topbar-nav::-webkit-scrollbar{display:none}
+  .topbar-tab{flex:0 0 auto;font-size:12px;padding:8px}
+
+  /* Mail shell */
+  .mail-shell{
+    min-height:calc(100dvh - 60px);
+    height:auto!important;
+    display:block!important;
+    overflow:visible!important;
+  }
+  .inbox-panel{
+    min-height:calc(100dvh - 60px);
+    height:auto!important;
+    overflow:visible!important;
+  }
+  .inbox-head{
+    padding:12px 12px 10px!important;
+    gap:8px!important;
+  }
+  .inbox-head h1{font-size:21px;line-height:1.1}
+  .inbox-head p{font-size:12px}
+
+  /* One compact toolbar row */
+  .inbox-actions{
+    display:flex!important;
+    flex-wrap:nowrap!important;
+    width:100%!important;
+    gap:6px!important;
+    overflow:visible!important;
+    margin-top:9px!important;
+  }
+  .toolbar-icon-btn,
+  .header-select-all,
+  #refreshBtn{
+    width:38px!important;
+    min-width:38px!important;
+    height:38px!important;
+    flex:0 0 38px!important;
+  }
+  #searchInput{
+    min-width:0!important;
+    width:auto!important;
+    max-width:none!important;
+    flex:1 1 0!important;
+    height:38px!important;
+    font-size:16px!important;
+  }
+  .mail-toolbar-menu{flex:0 0 38px!important}
+  .toolbar-popover{
+    position:fixed!important;
+    left:12px!important;
+    right:12px!important;
+    top:auto!important;
+    width:auto!important;
+    min-width:0!important;
+    max-height:50dvh;
+    overflow:auto;
+    z-index:90;
+  }
+
+  /* Inbox rows */
+  .message-row-wrap{
+    grid-template-columns:38px 38px minmax(0,1fr)!important;
+  }
+  .message-select,.message-select.show{width:38px!important}
+  .message-star{font-size:20px}
+  .message-row{
+    min-width:0;
+    min-height:68px;
+    padding:11px 12px!important;
+    gap:4px 8px;
+  }
+  .sender{
+    min-width:0;
+    max-width:100%;
+    font-size:14px;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .time{font-size:11px;white-space:nowrap}
+  .subject{font-size:13px}
+  .snippet{
+    font-size:12px;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .search-match-note{font-size:11px}
+
+  /* Bulk tools */
+  .bulk-toolbar{
+    top:60px!important;
+    padding:8px 10px!important;
+    gap:6px!important;
+    overflow-x:auto;
+    flex-wrap:nowrap!important;
+  }
+  .bulk-toolbar button,.bulk-move-select{min-height:38px}
+
+  /* Reader becomes a proper mobile page */
+  .reader-panel.mobile-open{
+    top:60px!important;
+    left:0!important;
+    right:0!important;
+    bottom:0!important;
+    position:fixed!important;
+    z-index:70!important;
+    background:#fff;
+    overflow-y:auto!important;
+    -webkit-overflow-scrolling:touch;
+  }
+  .reader{
+    padding:10px 12px calc(24px + env(safe-area-inset-bottom))!important;
+    width:100%;
+  }
+  .mobile-reader-back{
+    min-height:40px;
+    margin-bottom:8px;
+  }
+  .reader h2{
+    font-size:22px!important;
+    line-height:1.18!important;
+    margin-top:8px;
+  }
+  .reader-meta{
+    font-size:12px!important;
+    line-height:1.45;
+    padding-bottom:14px;
+  }
+  .reader-body,.thread-message-body{
+    font-size:15px;
+    line-height:1.6;
+    overflow-wrap:anywhere;
+  }
+
+  /* Reader actions: no horizontal overflow */
+  .message-actions{
+    position:static!important;
+    display:grid!important;
+    gap:6px!important;
+    padding:0 0 12px!important;
+    margin:0 0 12px!important;
+    overflow:visible!important;
+  }
+  .message-action-row{
+    display:grid!important;
+    grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    width:100%!important;
+    gap:6px!important;
+  }
+  .message-action-btn{
+    width:100%;
+    min-width:0!important;
+    min-height:44px!important;
+    padding:7px 6px!important;
+    gap:5px!important;
+    font-size:11px!important;
+    line-height:1.15!important;
+    white-space:normal;
+  }
+  .message-action-btn svg{width:17px;height:17px;flex-basis:17px}
+  .message-action-divider{display:none!important}
+
+  /* Email content and attachments */
+  .email-frame{
+    width:100%!important;
+    min-height:360px!important;
+    max-width:100%!important;
+  }
+  .reader table{
+    display:block;
+    max-width:100%!important;
+    overflow-x:auto;
+    -webkit-overflow-scrolling:touch;
+  }
+  .reader img,.reader video,.reader canvas,.reader svg{
+    max-width:100%!important;
+    height:auto!important;
+  }
+  .email-attachment-list{display:grid!important;grid-template-columns:1fr!important}
+  .email-attachment{
+    width:100%!important;
+    min-height:64px!important;
+  }
+  .email-attachment img{height:120px}
+
+  /* Compose = phone composer, not centered desktop modal */
+  .modal-backdrop{
+    padding:0!important;
+    place-items:stretch!important;
+    overflow:hidden!important;
+  }
+  .compose-modal{
+    width:100%!important;
+    height:100dvh!important;
+    max-height:100dvh!important;
+    border-radius:0!important;
+    box-shadow:none!important;
+    padding:
+      max(12px,env(safe-area-inset-top))
+      12px
+      max(12px,env(safe-area-inset-bottom))!important;
+    overflow-y:auto!important;
+    gap:9px!important;
+  }
+  .compose-head{
+    position:sticky;
+    top:0;
+    z-index:3;
+    background:#fff;
+    padding-bottom:6px;
+  }
+  .compose-head h2{font-size:20px;margin:0}
+  .compose-head button{
+    min-width:44px;
+    min-height:44px;
+    font-size:26px;
+  }
+  .compose-modal label{font-size:13px}
+  .compose-modal input,
+  .compose-modal select,
+  .compose-modal textarea{font-size:16px!important}
+  .compose-modal textarea{
+    min-height:180px!important;
+    flex:1;
+  }
+  .compose-actions{
+    position:sticky!important;
+    bottom:calc(-1 * env(safe-area-inset-bottom));
+    z-index:3;
+    background:#fff;
+    border-top:1px solid var(--line);
+    margin:0 -12px;
+    padding:10px 12px max(10px,env(safe-area-inset-bottom))!important;
+  }
+  .compose-actions button{min-height:44px}
+  .compose-attachment-chip{max-width:100%}
+  .attachment-chip-copy strong{max-width:220px}
+
+  /* Account + settings */
+  .account-page-main,
+  .account-shell .account-page-main{
+    width:100%!important;
+    margin:0!important;
+    padding:14px 10px calc(28px + env(safe-area-inset-bottom))!important;
+    overflow:visible!important;
+  }
+  .account-page-head{margin:2px 4px 14px}
+  .account-page-head h1{font-size:25px!important;line-height:1.15}
+  .account-page-head p{font-size:13px;line-height:1.5}
+  .account-card{
+    margin-bottom:12px!important;
+    padding:15px 13px!important;
+    border-radius:12px!important;
+    box-shadow:none!important;
+  }
+  .account-card h2{font-size:18px}
+  .account-card-subtext{font-size:13px;line-height:1.45;margin-bottom:14px}
+  .account-form{gap:13px}
+  .account-form label{font-size:13px}
+  .account-form input,
+  .account-form select,
+  .account-form textarea{font-size:16px!important}
+  .account-form button,.account-primary-btn{
+    min-height:44px;
+    width:100%!important;
+  }
+  .email-account-row{
+    padding:12px!important;
+    gap:10px!important;
+    flex-direction:column!important;
+    align-items:flex-start!important;
+  }
+  .email-badge{font-size:11px}
+
+  /* Account nav is a horizontal mobile tab bar */
+  .account-sidebar{
+    display:block!important;
+    padding:8px!important;
+    overflow-x:auto!important;
+    border-bottom:1px solid var(--line);
+    scrollbar-width:none;
+  }
+  .account-sidebar::-webkit-scrollbar{display:none}
+  .account-sidebar .utility-nav{
+    display:flex!important;
+    flex-wrap:nowrap!important;
+    gap:6px!important;
+    width:max-content;
+    margin:0!important;
+    padding:0!important;
+    border:0!important;
+  }
+  .account-sidebar .utility-link{
+    flex:0 0 auto;
+    min-width:110px;
+    justify-content:center;
+    min-height:42px;
+    padding:8px 10px!important;
+    font-size:12px!important;
+  }
+
+  /* Login */
+  .login-page{
+    align-items:start;
+    padding:
+      max(12px,env(safe-area-inset-top))
+      10px
+      max(16px,env(safe-area-inset-bottom))!important;
+  }
+  .login-wrap{width:100%!important;max-width:430px}
+  .login-brand-header{padding:10px 12px!important}
+  .login-main-logo{width:38px!important;height:38px!important}
+  .login-header-brand{gap:8px!important}
+  .login-brand-images{max-width:220px!important}
+  .login-card-body{padding:18px 16px 20px!important}
+  .login-card h1{font-size:28px!important}
+  .subtext{margin-bottom:20px!important;font-size:14px}
+  .login-form{gap:13px!important}
+  .login-form input{font-size:16px!important}
+  .small-note{margin-top:12px!important;font-size:12px}
+
+  /* readable secondary text */
+  .account-help,
+  .admin-email-copy span,
+  .admin-user-copy span,
+  .pending-request-meta,
+  .attachment-help,
+  .compose-draft-note{
+    font-size:12px!important;
+    line-height:1.45;
+  }
+}
+
+@media(max-width:380px){
+  .inbox-head{padding-left:9px!important;padding-right:9px!important}
+  .inbox-actions{gap:5px!important}
+  .toolbar-icon-btn,
+  .header-select-all,
+  #refreshBtn,
+  .mail-toolbar-menu{
+    width:36px!important;
+    min-width:36px!important;
+    flex-basis:36px!important;
+  }
+  #searchInput{font-size:16px!important}
+  .message-row-wrap{grid-template-columns:36px 36px minmax(0,1fr)!important}
+  .message-select,.message-select.show{width:36px!important}
+  .message-action-row{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .reader{padding-left:10px!important;padding-right:10px!important}
+}
+
+/* Mail skeleton loaders */
+@keyframes dflSkeletonPulse{
+  0%,100%{opacity:.52}
+  50%{opacity:1}
+}
+.mail-skeleton-line,
+.mail-skeleton-circle,
+.mail-skeleton-star,
+.reader-skeleton-actions span{
+  background:linear-gradient(90deg,#eef2ee 20%,#f8faf8 45%,#eef2ee 70%);
+  background-size:220% 100%;
+  animation:dflSkeletonPulse 1.15s ease-in-out infinite;
+  animation-delay:var(--skeleton-delay,0ms);
+}
+.mail-skeleton-row{
+  min-height:86px;
+  border-bottom:1px solid #edf0ed;
+  display:grid;
+  grid-template-columns:38px 38px minmax(0,1fr) auto;
+  align-items:center;
+  gap:0 10px;
+  padding:12px 16px;
+  background:#fff;
+}
+.mail-skeleton-circle{
+  width:22px;
+  height:22px;
+  border-radius:50%;
+}
+.mail-skeleton-star{
+  width:19px;
+  height:19px;
+  border-radius:5px;
+}
+.mail-skeleton-copy{
+  min-width:0;
+  display:grid;
+  gap:7px;
+}
+.mail-skeleton-line{
+  display:block;
+  border-radius:999px;
+  height:10px;
+}
+.mail-skeleton-sender{width:min(62%,220px);height:12px}
+.mail-skeleton-subject{width:min(78%,300px)}
+.mail-skeleton-preview{width:min(48%,200px)}
+.mail-skeleton-time{width:38px;height:9px}
+.reader-skeleton-actions{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  margin-bottom:20px;
+}
+.reader-skeleton-actions span{
+  width:88px;
+  height:40px;
+  border-radius:9px;
+}
+.reader-skeleton-eyebrow{width:76px;height:9px;margin-bottom:12px}
+.reader-skeleton-title{width:min(42%,260px);height:26px;margin-bottom:14px;border-radius:8px}
+.reader-skeleton-meta{width:min(48%,320px);margin-bottom:7px}
+.reader-skeleton-meta.short{width:min(32%,210px)}
+.reader-skeleton-divider{height:1px;background:var(--line);margin:18px 0 24px}
+.reader-skeleton-body{width:92%;height:12px;margin-bottom:11px}
+.reader-skeleton-body.medium{width:72%}
+.reader-skeleton-body.short{width:44%}
+@media(max-width:650px){
+  .mail-skeleton-row{
+    min-height:74px;
+    grid-template-columns:36px 36px minmax(0,1fr) auto;
+    gap:0 7px;
+    padding:10px 12px;
+  }
+  .mail-skeleton-circle{width:20px;height:20px}
+  .mail-skeleton-star{width:18px;height:18px}
+  .reader-skeleton{padding-top:12px!important}
+  .reader-skeleton-actions{
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:6px;
+  }
+  .reader-skeleton-actions span{
+    width:100%;
+    height:44px;
+  }
+  .reader-skeleton-title{width:58%}
+  .reader-skeleton-meta{width:72%}
+  .reader-skeleton-meta.short{width:48%}
+}
+
+
+/* Account pages use the same sticky green header + mobile drawer as Mail */
+@media(max-width:650px){
+  .account-page .topbar{
+    position:sticky;
+    top:0;
+    z-index:85;
+  }
+  .account-page .account-page-main{
+    padding-top:14px!important;
+  }
+}
+
+
+/* Expanded email viewer */
+.email-fullscreen-backdrop{
+  position:fixed;
+  inset:0;
+  z-index:140;
+  background:rgba(8,23,13,.72);
+  padding:18px;
+  display:grid;
+  place-items:center;
+}
+.email-fullscreen-backdrop.hidden{display:none!important}
+.email-fullscreen-card{
+  width:min(1180px,100%);
+  height:min(92dvh,100%);
+  background:#fff;
+  border-radius:16px;
+  overflow:hidden;
+  box-shadow:0 28px 80px rgba(0,0,0,.28);
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr);
+}
+.email-fullscreen-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:14px 18px;
+  border-bottom:1px solid var(--line);
+  background:#fff;
+}
+.email-fullscreen-head strong{font-size:15px;color:var(--green)}
+.email-fullscreen-head button{
+  width:42px;
+  height:42px;
+  border:1px solid #cfd8cf;
+  border-radius:10px;
+  background:#fff;
+  color:#27402c;
+  font-size:26px;
+  line-height:1;
+}
+.email-fullscreen-body{
+  overflow:auto;
+  padding:24px;
+  -webkit-overflow-scrolling:touch;
+}
+.email-fullscreen-body h2{
+  margin:0 0 10px;
+  color:var(--green);
+  font-size:28px;
+}
+.email-fullscreen-meta{
+  color:var(--muted);
+  font-size:13px;
+  line-height:1.5;
+  padding-bottom:18px;
+  margin-bottom:18px;
+  border-bottom:1px solid var(--line);
+}
+body.email-fullscreen-open{overflow:hidden}
+
+/* Tighten giant blank spacer blocks in HTML emails without flattening real content. */
+.reader-body .sh-email-collapsed-spacer,
+.thread-message-body .sh-email-collapsed-spacer,
+.email-fullscreen-body .sh-email-collapsed-spacer{
+  height:8px!important;
+  min-height:0!important;
+  max-height:8px!important;
+  padding-top:0!important;
+  padding-bottom:0!important;
+  margin-top:0!important;
+  margin-bottom:0!important;
+  line-height:8px!important;
+  overflow:hidden!important;
+}
+.reader-body p:empty,
+.reader-body div:empty,
+.thread-message-body p:empty,
+.thread-message-body div:empty,
+.email-fullscreen-body p:empty,
+.email-fullscreen-body div:empty{
+  margin:0!important;
+  min-height:0!important;
+}
+
+@media(max-width:650px){
+  .email-fullscreen-backdrop{padding:0}
+  .email-fullscreen-card{
+    width:100%;
+    height:100dvh;
+    border-radius:0;
+  }
+  .email-fullscreen-head{
+    padding:max(10px,env(safe-area-inset-top)) 12px 10px;
+  }
+  .email-fullscreen-body{
+    padding:16px 12px calc(22px + env(safe-area-inset-bottom));
+  }
+  .email-fullscreen-body h2{font-size:22px}
+}
+
+
+/* Notification opt-in */
+.notification-topbar-btn{
+  border:1px solid rgba(255,255,255,.18);
+  background:rgba(255,255,255,.07);
+  color:#fff;
+  min-height:42px;
+  border-radius:10px;
+  padding:8px 12px;
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  font-weight:800;
+}
+.notification-topbar-btn:hover{background:rgba(255,255,255,.12)}
+.notification-topbar-btn.enabled{background:rgba(255,255,255,.14)}
+.notification-prompt-backdrop{
+  position:fixed;
+  inset:0;
+  z-index:160;
+  background:rgba(8,23,13,.68);
+  display:grid;
+  place-items:center;
+  padding:18px;
+}
+.notification-prompt-backdrop.hidden{display:none!important}
+.notification-prompt-card{
+  width:min(430px,100%);
+  background:#fff;
+  border-radius:18px;
+  padding:28px;
+  box-shadow:0 28px 80px rgba(0,0,0,.28);
+  text-align:center;
+}
+.notification-prompt-icon{
+  font-size:38px;
+  margin-bottom:8px;
+}
+.notification-prompt-card h2{
+  margin:0 0 8px;
+  color:var(--green);
+  font-size:27px;
+}
+.notification-prompt-card p{
+  margin:0 0 22px;
+  color:var(--muted);
+  line-height:1.5;
+}
+.notification-prompt-actions{
+  display:grid;
+  gap:9px;
+}
+.notification-prompt-actions button{
+  min-height:44px;
+  border-radius:10px;
+  font-weight:900;
+  padding:10px 14px;
+}
+.notification-primary-btn{
+  border:0;
+  background:var(--green2);
+  color:#fff;
+}
+.notification-secondary-btn{
+  border:1px solid #cfd8cf;
+  background:#fff;
+  color:#27402c;
+}
+.notification-link-btn{
+  border:0;
+  background:transparent;
+  color:#6b756d;
+}
+@media(max-width:650px){
+  .notification-topbar-btn{
+    width:42px;
+    min-width:42px;
+    padding:0;
+    justify-content:center;
+  }
+  .notification-topbar-btn #notificationTopbarLabel{display:none}
+  .notification-prompt-backdrop{padding:12px}
+  .notification-prompt-card{padding:22px 18px}
+}
+
+
+.notification-bell-icon{
+  width:18px;
+  height:18px;
+  flex:0 0 18px;
+}
+.notification-prompt-icon{
+  display:grid;
+  place-items:center;
+}
+.notification-prompt-icon svg{
+  width:42px;
+  height:42px;
+  color:var(--green2);
+}
+
+
+/* All inboxes sits directly above mailbox accounts without inheriting folder-section spacing. */
+.sidebar .all-inboxes-list{
+  border-top:0;
+  margin-top:0;
+  padding-top:0;
+  margin-bottom:12px;
+}
+.sidebar .compose{
+  margin-bottom:12px;
+}
+
+
+/* Matching device-email checkbox: center the check in both axes */
+.save-email-row{display:flex!important;align-items:center!important;justify-content:flex-start;gap:10px;min-height:36px;cursor:pointer;text-align:left;position:relative;font-size:12px;font-weight:750;user-select:none}
+.save-email-row input[type="checkbox"]{position:absolute!important;opacity:0!important;width:20px!important;height:20px!important;margin:0!important;pointer-events:none}
+.save-email-check{display:flex!important;align-items:center!important;justify-content:center!important;flex:0 0 20px!important;width:20px!important;height:20px!important;line-height:1!important;border:1.5px solid #93a597;border-radius:5px;background:#fff;color:transparent;font-size:13px;font-weight:900;box-sizing:border-box}
+.save-email-row input:checked+.save-email-check{background:#243749;color:#fff;border-color:#243749}
+.save-email-row input:focus-visible+.save-email-check{outline:3px solid #9db6a3;outline-offset:2px}
+
+/* Branded email signatures */
+.signature-designer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+.signature-designer label{display:flex;flex-direction:column;gap:6px;min-width:0}
+.signature-designer input,.signature-designer select,.signature-designer textarea{width:100%;box-sizing:border-box;border:1px solid #cbd9ce;border-radius:9px;padding:11px;font:inherit;background:#fff;color:#1d3425}
+.signature-designer .signature-check{flex-direction:row;align-items:center;grid-column:1/-1}
+.signature-designer .signature-check input{width:auto}
+.signature-preview-label,.signature-preview,.signature-designer label:has(#signatureText),.signature-designer>.account-card-subtext{grid-column:1/-1}
+.signature-preview{border:1px solid #cbd9ce;background:white;border-radius:12px;padding:20px;min-height:105px;color:#1d3023}
+.signature-preview-inner{display:flex;gap:16px;align-items:center;font:14px/1.5 Arial,sans-serif}
+.signature-preview-inner img{max-width:125px;max-height:110px;object-fit:contain}
+.signature-preview-label{font-weight:700}
+.compose-signature-hint{font-size:12px;color:#738076;padding:0 4px}
+.compose-signature-hint a{color:inherit;text-decoration:underline}
+@media(max-width:650px){.signature-designer{grid-template-columns:1fr}}
+
+/* User signature WYSIWYG editor */
+.signature-manager{display:grid;gap:15px;margin-top:18px}
+.signature-manager-top{display:flex;align-items:end;flex-wrap:wrap;gap:10px}
+.signature-manager-top label{flex:1;min-width:200px}
+.signature-manager input[type=text],.signature-manager select{border:1px solid #c5d4c8;border-radius:9px;padding:10px;background:white;color:#1b3327;width:100%;box-sizing:border-box}
+.signature-manager label{display:grid;gap:6px}
+.signature-defaults{display:flex;flex-wrap:wrap;gap:14px}
+.signature-defaults label{display:flex;align-items:center;gap:7px}
+.signature-toolbar{display:flex;flex-wrap:wrap;gap:7px;padding:10px;background:#f2f7f3;border-radius:10px}
+.signature-toolbar button,.signature-manager-top button{min-width:38px}
+.signature-toolbar label{display:flex;align-items:center;gap:5px;font-size:12px}
+.signature-toolbar input[type=color]{width:35px;height:32px;padding:1px}
+.signature-toolbar select{width:auto}
+.signature-rich-editor{background:#fff;border:1px solid #b3c7b7;border-radius:12px;padding:18px;min-height:170px;color:#203629;font:14px/1.5 Arial,sans-serif;overflow-wrap:anywhere}
+.signature-rich-editor:empty:before{content:attr(data-placeholder);color:#819388;pointer-events:none}
+.signature-rich-editor img,.signature-email-preview img{max-width:100%;height:auto}
+.signature-email-preview{min-height:95px;overflow-wrap:anywhere}
+.signature-editor-guide{font-size:12px;color:#617367}
+.signature-manager-bottom{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.signature-danger{color:#9b2929!important}
+
+.signature-media-library{display:flex;flex-wrap:wrap;gap:10px;max-height:220px;overflow:auto}
+.signature-media-tile{display:grid;gap:5px;justify-items:center;align-content:start;width:110px;padding:8px;border:1px solid #ccd9cd;border-radius:10px;background:#fff}
+.signature-media-tile img{width:94px;height:74px;object-fit:contain}
+.signature-media-tile button{font-size:12px;padding:5px 8px}
+
+.compose-signature-picker{display:flex;flex-direction:column;gap:5px;font-size:13px}
+.compose-signature-preview{border-top:1px solid #d5e3d8;margin:8px 0 12px;padding:14px;background:#fff;color:#22372a;font:13px/1.5 Arial,sans-serif;max-height:250px;overflow:auto}
+.compose-signature-preview img{max-width:100%;height:auto}
+.compose-signature-preview table{max-width:100%}
+
+
+/* Explicit composer actions: fit all three buttons on narrow phones. */
+.compose-actions{flex-wrap:wrap;gap:8px}
+#composeStatus{flex:1 1 100%;color:#5c6b60;font-weight:650;font-size:12px}
+#composeStatus:empty{display:none}
+.compose-action-buttons{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap}
+.compose-action-buttons button{min-height:44px;white-space:nowrap;padding:10px 15px}
+.compose-actions .compose-save-draft{background:#f2f6f2;color:#243749;border:1px solid #bdcdc0}
+.compose-actions .compose-delete-draft{background:#fff;color:#a0443e;border:1px solid #dcc6c3}
+.compose-action-buttons button:disabled{opacity:.55;cursor:wait}
+.draft-list-actions{display:flex;gap:8px;flex-wrap:wrap}
+.recovery-draft-row{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:6px;width:100%;padding:12px 16px;text-align:left;border-bottom:1px solid #dfe6df}
+.recovery-draft-top{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0}
+.recovery-draft-top .sender{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.recovery-draft-top .time{flex:none}
+.recovery-draft-row .subject,.recovery-draft-row .snippet{display:block;grid-column:1;min-width:0}
+@media(max-width:480px){
+  .compose-action-buttons{width:100%;display:grid;grid-template-columns:auto 1fr auto;gap:6px}
+  .compose-action-buttons button{padding:10px 8px;font-size:13px}
+}
+
+
+.phone-label,.phone-only,.phone-compose,.phone-more,.phone-more-scrim,.mobile-star-label{display:none!important}
+.sh-email-release-notice{position:fixed;top:max(8px,env(safe-area-inset-top));right:12px;z-index:200;display:flex;align-items:center;gap:8px;width:min(440px,calc(100% - 24px));padding:12px;background:#243749;color:#fff;border-radius:12px;box-shadow:0 4px 20px #0003}
+.sh-email-release-notice div{flex:1;min-width:0}.sh-email-release-notice strong,.sh-email-release-notice small{display:block}.sh-email-release-notice small{color:#dce8de;font-size:12px;margin-top:3px}
+.sh-email-release-notice button{border:1px solid #ffffff40;border-radius:8px;background:#fff;color:#243749;padding:9px 11px;font-weight:800}
+.sh-email-release-notice [data-later]{background:transparent;color:#fff}
+.move-folder-dialog{border:1px solid var(--line);border-radius:14px;padding:18px;width:min(440px,calc(100% - 24px));color:var(--green2)}
+.move-folder-dialog::backdrop{background:#111e2d7a}.move-folder-dialog button{display:block;width:100%;padding:12px;border:1px solid var(--line);background:#fff;margin:5px 0;border-radius:8px;text-align:left}
+
+
+/* Shared mobile account and release-notice rules remain on every page. */
+@media(max-width:650px), (max-width:950px) and (pointer:coarse) and (max-height:600px){
+  .sh-email-release-notice{top:auto;bottom:calc(74px + env(safe-area-inset-bottom))}
+  .signature-toolbar button{min-height:44px;width:auto;padding:8px;white-space:normal}
+  .account-page .topbar{min-height:60px}
+}
