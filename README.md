@@ -64,7 +64,7 @@ Make a unique random secret (at least 32 characters) for `SH_EMAIL_WORKER_SECRET
 
 All rules begin disabled. The first successful scan of each auto-reply mailbox establishes a UIDVALIDITY baseline; **only newer messages** can generate replies. Set up a test rule in review mode, enable it, wait for a successful baseline scan, then send a fresh test message from an external test mailbox. Test approval, scheduling, editing, cancelling and delivery receipt. Auto-replies exclude automated/list/bulk/no-reply messages and connected company mailboxes, preserve reply headers and use a cooldown. Large mailboxes are scanned incrementally; queue processing and polling are bounded by worker timing, so scheduling is minute-level rather than exact to the second.
 
-Set optional `SH_EMAIL_VAPID_PUBLIC_KEY`, `SH_EMAIL_VAPID_PRIVATE_KEY`, `SH_EMAIL_VAPID_SUBJECT`, `SH_EMAIL_PUSH_CRON_SECRET` for browser push. The push subscription/cron code is included, but no push schedule is enabled by default; use a separate protected scheduler invoking `sh-email-push-cron` with the dedicated secret, or leave push disabled. Do not reuse the email-worker secret.
+Set optional `SH_EMAIL_VAPID_PUBLIC_KEY`, `SH_EMAIL_VAPID_PRIVATE_KEY`, `SH_EMAIL_VAPID_SUBJECT`, `SH_EMAIL_PUSH_CRON_SECRET` for browser push. The push subscription/cron code is included, but no push schedule is enabled by default; use a separate protected scheduler invoking `sh-email-push-cron` with a timestamped HMAC signature using the dedicated secret, or leave push disabled. Do not reuse the email-worker secret. The push worker reads only IMAP UID counters and sends only an encrypted generic signal; the browser displays “You have a new email.”
 
 ### External event integration
 

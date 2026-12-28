@@ -1,13 +1,15 @@
 // Multi-mailbox patch for mail.js.
 // Replace the existing account bootstrap/callMailFunction usage with this version,
 // or use this file as a full replacement if your current UI element IDs match mail.html.
+import { createPrivatePush } from './private-push.js?v=2026.12.28.3'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4'
-import { mountEmail, plainEmail } from './email-renderer.js?v=2026.12.28.2'
+import { mountEmail, plainEmail } from './email-renderer.js?v=2026.12.28.3'
 import { createDraftBackup } from './draft-backup.js?v=20261215-hostinger-v4'
 const SUPABASE_URL='https://glonbvrcudwuzjundrii.supabase.co'
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VZbed_uuOXSE744UrAfHXw_z2xDdYtr'
 if(location.hostname==="email.steadyhandsop.com"&&location.protocol!=="https:")throw new Error("Secure email origin required")
 const supabase=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY)
+const privatePush=createPrivatePush(supabase,SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY)
 const {data:{session}}=await supabase.auth.getSession()
 if(!session?.user){location.replace('index.html');throw new Error('Not authenticated')}
 const {data:mailAccess,error:mailAccessError}=await supabase.from('sh_email_mail_access').select('active').eq('user_id',session.user.id).maybeSingle()
@@ -800,66 +802,8 @@ function openNotificationPrompt(){
 function closeNotificationPrompt(){
   notificationPrompt?.classList.add('hidden')
 }
-function urlBase64ToUint8Array(base64String){
-  const padding='='.repeat((4-base64String.length%4)%4)
-  const base64=(base64String+padding).replace(/-/g,'+').replace(/_/g,'/')
-  const rawData=atob(base64)
-  return Uint8Array.from([...rawData].map(char=>char.charCodeAt(0)))
-}
-async function pushFunction(payload){
-  const {data:{session:s}}=await supabase.auth.getSession()
-  if(!s?.access_token)throw new Error('Your session expired. Please sign in again.')
-  const response=await fetch(`${SUPABASE_URL}/functions/v1/sh-email-push-subscribe`,{
-    method:'POST',
-    headers:{
-      'Content-Type':'application/json',
-      'Authorization':`Bearer ${s.access_token}`,
-      'apikey':SUPABASE_PUBLISHABLE_KEY
-    },
-    body:JSON.stringify(payload)
-  })
-  const result=await response.json().catch(()=>({}))
-  if(!response.ok)throw new Error(result?.error||'Unable to configure push notifications.')
-  return result
-}
-async function registerPushSubscription(){
-  if(!('serviceWorker' in navigator)||!('PushManager' in window)){
-    throw new Error('Background push notifications are not supported on this device/browser.')
-  }
-
-  const reg=await navigator.serviceWorker.ready
-  const keyResult=await pushFunction({action:'public_key'})
-  const publicKey=String(keyResult?.public_key||'')
-  if(!publicKey)throw new Error('Push notifications are not configured on the server yet.')
-
-  let subscription=await reg.pushManager.getSubscription()
-  if(!subscription){
-    subscription=await reg.pushManager.subscribe({
-      userVisibleOnly:true,
-      applicationServerKey:urlBase64ToUint8Array(publicKey)
-    })
-  }
-
-  await pushFunction({
-    action:'register',
-    subscription:subscription.toJSON()
-  })
-
-  return subscription
-}
-async function unregisterPushSubscription(){
-  try{
-    const reg=await navigator.serviceWorker?.ready
-    const subscription=await reg?.pushManager?.getSubscription?.()
-    if(subscription){
-      await pushFunction({
-        action:'unregister',
-        endpoint:subscription.endpoint
-      }).catch(()=>{})
-      await subscription.unsubscribe().catch(()=>{})
-    }
-  }catch{}
-}
+const registerPushSubscription=privatePush.register
+const unregisterPushSubscription=privatePush.unregister
 async function enableMailNotifications(){
   if(!('Notification' in window)){
     closeNotificationPrompt()
@@ -937,28 +881,9 @@ function playNotificationSound(){
     oscillator.onended=()=>ctx.close().catch(()=>{})
   }catch{}
 }
-async function showMailNotification(mailbox,message,extraCount=0){
-  if(!notificationsEnabled())return
-  const sender=message?.from||message?.sender||'Unknown sender'
-  const title=`New email to ${mailbox}`
-  const body=[`From: ${sender}`,message?.subject||'(No subject)',extraCount>0?`+${extraCount} more new email${extraCount===1?'':'s'}`:null].filter(Boolean).join(' · ')
-  const url=`/mail.html?mailbox=${encodeURIComponent(mailbox)}&folder=Inbox&uid=${encodeURIComponent(message?.uid||'')}`
-  try{
-    const reg=await navigator.serviceWorker?.ready
-    if(reg){
-      await reg.showNotification(title,{
-        body,
-        icon:'/assets/icon-192x192.png',
-        badge:'/assets/icon-192x192.png',
-        tag:`mail-${mailbox}-${message?.uid||Date.now()}`,
-        renotify:true,
-        data:{url}
-      })
-    }else{
-      new Notification(title,{body})
-    }
-    playNotificationSound()
-  }catch{}
+async function showMailNotification(){
+  // The background worker is the sole source of OS alerts, to avoid duplicates.
+  if(notificationsEnabled())playNotificationSound()
 }
 async function refreshUnreadBadge(){
   if(!navigator.onLine||!accounts.length)return
@@ -993,7 +918,7 @@ async function checkForNewMail(){
         const newlyArrived=messages.filter(m=>!previousSet.has(String(m.uid)))
         if(newlyArrived.length){
           await applyRulesToMessages(account.email,newlyArrived)
-          await showMailNotification(account.email,newlyArrived[0],Math.max(0,newlyArrived.length-1))
+          await showMailNotification()
           if(activeFolder==='Inbox'&&!(searchInput?.value||'').trim()){
             if(allInboxesMode||activeAccount?.email===account.email){
               if(mailPage<=1&&!mailLoading)await loadMessages({reset:true,force:true})
@@ -2547,6 +2472,7 @@ document.querySelector('.signout')?.addEventListener('click',async e=>{
   const created=saveDraftNow()
   if(created){if(!await created.local){alert('Draft is not safely stored on this device. Keep the composer open.');return}await draftBackup.sync(created.row)}
   void draftBackup.flush()
+  await privatePush.unregister();localStorage.setItem(NOTIFY_ENABLED_KEY,'false')
   await supabase.auth.signOut();location.replace('index.html')
 })
 

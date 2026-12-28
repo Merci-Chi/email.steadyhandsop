@@ -1,8 +1,10 @@
+import { createPrivatePush } from './private-push.js?v=2026.12.28.3'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4'
 const SUPABASE_URL='https://glonbvrcudwuzjundrii.supabase.co'
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VZbed_uuOXSE744UrAfHXw_z2xDdYtr'
 if(location.hostname==="email.steadyhandsop.com"&&location.protocol!=="https:")throw new Error("Secure email origin required")
 const supabase=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY)
+const privatePush=createPrivatePush(supabase,SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY)
 
 // Same mobile menu behavior as the regular Mail page
 const mobileMenuBtn=document.getElementById('mobileMenuBtn')
@@ -164,35 +166,32 @@ function refreshNotificationSettings(){
     else notificationMessage.textContent='Notifications are off on this device.'
   }
 }
-notificationToggle?.addEventListener('change',async()=>{
-  if(notificationToggle.checked){
-    if(!('Notification' in window)){
-      notificationToggle.checked=false
-      refreshNotificationSettings()
-      return
-    }
-    const permission=Notification.permission==='granted'?'granted':await Notification.requestPermission()
-    if(permission!=='granted'){
-      notificationToggle.checked=false
-      localStorage.setItem(NOTIFY_ENABLED_KEY,'false')
-    }else{
+async function changePrivateNotifications(enable){
+  try {
+    if(enable){
+      if(!('Notification' in window))throw new Error('Notifications are unavailable on this browser.')
+      const permission=Notification.permission==='granted'?'granted':await Notification.requestPermission()
+      if(permission!=='granted')throw new Error('Notification permission was not granted.')
+      await privatePush.register()
       localStorage.setItem(NOTIFY_ENABLED_KEY,'true')
+      localStorage.removeItem('sh_email_email_notifications_never_ask')
+    }else{
+      await privatePush.unregister()
+      localStorage.setItem(NOTIFY_ENABLED_KEY,'false')
     }
-  }else{
+    refreshNotificationSettings()
+  }catch(error){
     localStorage.setItem(NOTIFY_ENABLED_KEY,'false')
+    refreshNotificationSettings()
+    if(notificationMessage)notificationMessage.textContent=error?.message||'Unable to enable private notifications.'
   }
-  refreshNotificationSettings()
-})
+}
+notificationToggle?.addEventListener('change',()=>changePrivateNotifications(notificationToggle.checked))
 notificationSoundToggle?.addEventListener('change',()=>{
   localStorage.setItem(NOTIFY_SOUND_KEY,String(notificationSoundToggle.checked))
   refreshNotificationSettings()
 })
-enableNotificationsBtn?.addEventListener('click',async()=>{
-  if(!('Notification' in window)){refreshNotificationSettings();return}
-  const permission=await Notification.requestPermission()
-  localStorage.setItem(NOTIFY_ENABLED_KEY,String(permission==='granted'))
-  refreshNotificationSettings()
-})
+enableNotificationsBtn?.addEventListener('click',()=>changePrivateNotifications(true))
 refreshNotificationSettings()
 
 const settingsEmail=document.getElementById('settingsEmail')
@@ -708,7 +707,7 @@ document.getElementById('addUserForm')?.addEventListener('submit',async e=>{
 })
 document.getElementById('refreshAdminDataBtn')?.addEventListener('click',loadAdminData)
 
-document.querySelector('.signout')?.addEventListener('click',async e=>{e.preventDefault();await supabase.auth.signOut();location.replace('index.html')})
+document.querySelector('.signout')?.addEventListener('click',async e=>{e.preventDefault();await privatePush.unregister();localStorage.setItem(NOTIFY_ENABLED_KEY,'false');await supabase.auth.signOut();location.replace('index.html')})
 function esc(v=''){return String(v).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#039;','"':'&quot;'}[c]))}
 
 await loadAdminData()

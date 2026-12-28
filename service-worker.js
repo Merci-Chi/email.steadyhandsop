@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sh-email-email-2026.12.28.2'
+const CACHE_NAME = 'sh-email-email-2026.12.28.3'
 const APP_SHELL = [
   '/styles.css',
   '/portal-login.css',
@@ -12,6 +12,7 @@ const APP_SHELL = [
   '/mobile.css',
   '/app.js',
   '/mail.js',
+  '/private-push.js',
   '/draft-backup.js',
   '/email-renderer.js',
   '/update-manager.js',
@@ -93,7 +94,7 @@ self.addEventListener('fetch', event => {
 
 self.addEventListener('notificationclick', event => {
   event.notification.close()
-  const target = event.notification?.data?.url || '/mail.html'
+  const target = '/mail.html'
 
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({
@@ -132,48 +133,22 @@ self.addEventListener('message', event => {
   }
 
   if (event.data?.type === 'SHOW_NOTIFICATION') {
-    const data = event.data
-    event.waitUntil(
-      self.registration.showNotification(
-        data.title || 'New email',
-        {
-          body: data.body || '',
-          icon: '/favicons/android-chrome-192x192.png',
-          badge: '/favicons/android-chrome-192x192.png',
-          tag: data.tag || 'sh-email-mail',
-          renotify: true,
-          data: {
-            url: data.url || '/mail.html'
-          }
-        }
-      )
-    )
+    event.waitUntil(showPrivateMailAlert())
   }
 })
 
+function showPrivateMailAlert() {
+  return self.registration.showNotification('Steady Hands Email', {
+    body: 'You have a new email.',
+    icon: '/favicons/android-chrome-192x192.png',
+    badge: '/favicons/android-chrome-192x192.png',
+    tag: 'sh-email-mail',
+    renotify: true,
+    data: {url: '/mail.html'}
+  })
+}
 
 self.addEventListener('push', event => {
-  let data = {}
-  try {
-    data = event.data ? event.data.json() : {}
-  } catch {
-    data = { body: event.data ? event.data.text() : '' }
-  }
-
-  event.waitUntil(
-    self.registration.showNotification(
-      data.title || 'New email',
-      {
-        body: data.body || '',
-        icon: '/favicons/android-chrome-192x192.png',
-        badge: '/favicons/android-chrome-192x192.png',
-        tag: data.tag || 'sh-email-mail-push',
-        renotify: true,
-        data: {
-          url: data.url || '/mail.html'
-        }
-      }
-    )
-  )
+  // Never render arbitrary data delivered by a push service.
+  event.waitUntil(showPrivateMailAlert())
 })
-
