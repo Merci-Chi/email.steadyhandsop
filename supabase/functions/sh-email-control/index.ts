@@ -238,11 +238,25 @@ Deno.serve(async req=>{
   assert(data?.status==='imap_verified','Mailbox connection failed')
   return reply({ok:true,status:data.status})
  }
+ if(action==='alert_counts'){
+  adminOnly()
+  const base=()=>db.from('sh_email_jobs').select('id',{count:'exact',head:true}).in('status',['review','failed'])
+  const r=await Promise.all([
+   base().eq('newsletter',false).is('automation_id',null),
+   base().eq('newsletter',false).not('automation_id','is',null),
+   base().eq('newsletter',true)
+  ])
+  for(const x of r)assert(!x.error&&Number.isSafeInteger(x.count),'Email counts unavailable')
+  return reply({counts:{'email-center.html':r[0].count,'email-automations.html':r[1].count,'newsletters.html':r[2].count}})
+ }
  if(action==='state'){
   const {offset,limit,query}=pageFields(b)
   let jobsQ=db.from('sh_email_jobs').select('id,automation_id,owner_id,mailbox_email,recipient,cc,bcc,subject,body,status,due_at,created_at,updated_at,error,provider_id,auto_reply,button_label,button_url,footer,newsletter,language,branded,batch_id,template_id',{count:'exact'}).order('created_at',{ascending:false}).order('id')
   if(!isAdmin)jobsQ=jobsQ.eq('owner_id',user.id).in('mailbox_email',boxes.map((x:any)=>x.email)).eq('branded',false)
-  if(b.status==='scheduled'||b.status==='queued'){
+  if(b.status==='attention'){
+   jobsQ=jobsQ.in('status',['review','failed']);
+   if(b.newsletter!==true){jobsQ=jobsQ.eq('newsletter',false);jobsQ=b.automated===true?jobsQ.not('automation_id','is',null):jobsQ.is('automation_id',null)}
+  }else if(b.status==='scheduled'||b.status==='queued'){
    const now=new Date().toISOString()
    jobsQ=jobsQ.eq('status','queued')
    jobsQ=b.status==='scheduled'?jobsQ.gt('due_at',now):jobsQ.lte('due_at',now)

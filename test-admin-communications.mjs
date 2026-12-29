@@ -23,7 +23,7 @@ const db={auth,from(table){
  if(!rows)throw Error('Unknown test table '+table)
  let mode='select',value,one=false,conflicts,ignore,offset=0,end=Infinity,fields='*'
  const conditions=[]
- const filters={eq:(a,b)=>a===b,in:(a,b)=>b.includes(a),gt:(a,b)=>a>b,lte:(a,b)=>a<=b,gte:(a,b)=>a>=b,lt:(a,b)=>a<b}
+ const filters={eq:(a,b)=>a===b,is:(a,b)=>b===null?a==null:a===b,in:(a,b)=>b.includes(a),gt:(a,b)=>a>b,lte:(a,b)=>a<=b,gte:(a,b)=>a>=b,lt:(a,b)=>a<b}
  const q={
   select:v=>{fields=v;return q},single:()=>{one=true;return q},maybeSingle:()=>{one=true;return q},
   order:()=>q,limit:n=>{end=n;return q},range:(a,b)=>{offset=a;end=b+1;return q},
@@ -52,6 +52,7 @@ const db={auth,from(table){
   }
  }
  for(const [name,f] of Object.entries(filters))q[name]=(key,b)=>{conditions.push(row=>f(row[key],b));return q}
+ q.not=(key,op,value)=>{conditions.push(row=>!filters[op](row[key],value));return q};
  return q
 },rpc:async(name,args)=>{
  if(name==='sh_email_claim_job')return {data:[claimed]}
@@ -281,4 +282,18 @@ test('custom greeting, footer and fallback are rendered and unresolved fields ca
  assert.ok(rendered.html.includes('Good afternoon there')&&rendered.html.includes('Thank you')&&!rendered.html.includes('Unsubscribe'))
  assert.ok(rendered.body.includes('Questions? support@steadyhandsop.com Thank you'))
  assert.equal((await invoke('queue_batch',batch({footer:'{{missing_footer}}'}))).status,400)
+});
+
+test('Alert counts are admin-only, count only review and failed jobs and partition without duplication',async()=>{
+ const original=tables.sh_email_jobs.splice(0);
+ try{
+ tables.sh_email_jobs.push({id:'1',status:'review',newsletter:false,automation_id:null},{id:'2',status:'failed',newsletter:false,automation_id:null},{id:'3',status:'review',newsletter:false,automation_id:'rule'},{id:'4',status:'failed',newsletter:true,automation_id:null},{id:'5',status:'sent',newsletter:false,automation_id:null},{id:'6',status:'draft',newsletter:false,automation_id:null},{id:'7',status:'uncertain',newsletter:false,automation_id:null});
+ assert.equal((await invoke('alert_counts',{},'staff')).status,403);
+ const r=await invoke('alert_counts');
+ assert.equal(r.status,200);
+ assert.deepEqual(r.data.counts,{'email-center.html':2,'email-automations.html':1,'newsletters.html':1});
+ const attention=await invoke('state',{status:'attention'});assert.equal(attention.data.total,2);
+ const automated=await invoke('state',{status:'attention',automated:true});assert.equal(automated.data.total,1);
+ const newsletter=await invoke('state',{status:'attention',newsletter:true});assert.equal(newsletter.data.total,1);
+ }finally{tables.sh_email_jobs.splice(0,tables.sh_email_jobs.length,...original)}
 });
