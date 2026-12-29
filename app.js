@@ -5,6 +5,7 @@ if (location.origin !== ORIGIN) throw new Error('Secure email origin required')
 const SUPABASE_URL = 'https://glonbvrcudwuzjundrii.supabase.co'
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_VZbed_uuOXSE744UrAfHXw_z2xDdYtr'
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+window.SHSupportGetClient=()=>supabase;
 const $ = id => document.getElementById(id)
 const email = $('email'), password = $('password'), form = $('auth-form')
 const message = (value, error = false) => {

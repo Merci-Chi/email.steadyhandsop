@@ -4,6 +4,7 @@ const SUPABASE_URL='https://glonbvrcudwuzjundrii.supabase.co'
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VZbed_uuOXSE744UrAfHXw_z2xDdYtr'
 if(location.hostname==="email.steadyhandsop.com"&&location.protocol!=="https:")throw new Error("Secure email origin required")
 const supabase=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY)
+window.SHSupportGetClient=()=>supabase;
 const privatePush=createPrivatePush(supabase,SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY)
 
 // Same mobile menu behavior as the regular Mail page
