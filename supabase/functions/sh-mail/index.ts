@@ -2625,26 +2625,40 @@ function renderMailBody(value:string,autoReply:boolean){
  }
  return html+style(value.slice(at))
 }
+function brandedFooter(language:string){
+ return language==='es'?'Steady Hands LLC\n¿Necesitas ayuda? support@steadyhandsop.com\nhttps://steadyhandsop.com':'Steady Hands LLC\nNeed help? Contact support@steadyhandsop.com\nhttps://steadyhandsop.com'
+}
+function renderMailFooter(value:string){
+ return value.split(/(https:\/\/[^\s<>]+|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,})/g).map(part=>{
+  if(safeButtonURL(part))return '<a href="'+escapeMail(part)+'" style="color:#155bad">'+escapeMail(part)+'</a>'
+  if(simpleAddress(part))return '<a href="mailto:'+escapeMail(part)+'" style="color:#155bad">'+escapeMail(part)+'</a>'
+  return renderMailBody(part,false)
+ }).join('')
+}
 function brandedMessage(j:any,unsubscribeToken?:string){
  if(!simpleAddress(j.recipient)||j.cc||j.bcc||!j.subject||!j.body||/[\r\n]/.test(j.subject))throw Error('Invalid private message')
  if(Boolean(j.button_label)!==Boolean(j.button_url)||j.button_url&&!safeButtonURL(j.button_url))throw Error('Invalid button URL')
  const es=j.language==='es'
- let body=String(j.body),footer='',button=''
+ let body=String(j.body),footer='',button='',unsubscribe=''
+ const footerText=String(j.footer??brandedFooter(j.language))
+ if(isUnresolved(j.subject,j.body,j.button_label,j.button_url,footerText))throw Error('Unresolved template variables')
  if(j.button_url){
   body+='\n\n'+j.button_label+' — '+j.button_url
   button='<p style="margin:30px 0 4px;text-align:center"><a style="display:inline-block;background:#1861c5;color:white;font-weight:bold;text-decoration:none;padding:13px 24px;border-radius:8px" href="'+escapeMail(j.button_url)+'">'+escapeMail(j.button_label)+'</a></p>'
  }
+ if(footerText)body+='\n\n'+footerText
  if(j.newsletter){
   if(!unsubscribeToken||!uuidPattern.test(unsubscribeToken))throw Error('Missing subscription')
   // Fragments never reach server request logs. Mail scanning GETs cannot unsubscribe recipients.
   const link='https://email.steadyhandsop.com/unsubscribe.html'+(es?'?lang=es':'')+'#'+unsubscribeToken
   const label=es?'Cancelar suscripción':'Unsubscribe'
   body+='\n\n'+label+' — '+link
-  footer='<p style="margin:28px 0 0;color:#49627c;font-size:13px"><a href="'+link+'" style="color:#355b87">'+label+'</a></p>'
+  unsubscribe='<p style="margin:16px 0 0;text-align:center"><a href="'+link+'" style="display:inline-block;border:1px solid #b2c4da;padding:9px 15px;border-radius:6px;color:#355b87;text-decoration:none;font-weight:600">'+label+'</a></p>'
  }
+ footer='<div style="border-top:1px solid #dce5ef;margin-top:28px;padding-top:18px;text-align:center;color:#49627c;font:12px/1.6 Arial,sans-serif">'+renderMailFooter(footerText)+unsubscribe+'</div>'
  const html='<!DOCTYPE html><html lang="'+(es?'es':'en')+'"><body style="margin:0;background:#f1f5fa;font:16px/1.6 Arial,sans-serif;color:#182d46;padding:24px 12px">'+
   '<div style="max-width:580px;margin:auto;background:#fff;border:1px solid #d8e3f0;border-radius:14px;overflow:hidden">'+
-  '<div style="padding:24px;text-align:center;color:#102b4a;border-bottom:1px solid #d8e3f0"><strong style="font:700 23px Georgia,serif;letter-spacing:1px">STEADY HANDS</strong><br><span style="font:700 10px Arial,sans-serif;letter-spacing:5px">OPERATIONS</span></div>'+
+  '<div style="padding:24px;text-align:center;color:#102b4a;border-bottom:1px solid #d8e3f0"><img src="https://admin.steadyhandsop.com/assets/logo.png" width="44" alt="" style="display:inline-block;vertical-align:middle;margin-right:10px;width:44px;height:auto"><img src="https://admin.steadyhandsop.com/assets/wordmark.png" width="220" alt="Steady Hands Operations" style="display:inline-block;vertical-align:middle;width:220px;max-width:70%;height:auto"></div>'+
   '<div style="padding:30px"><h1 style="margin:0 0 22px;text-align:center;font:700 28px/1.15 Georgia,serif;color:#102b4a">'+escapeMail(j.subject)+'</h1>'+
   renderMailBody(j.body,!!j.auto_reply)+button+footer+'</div></div></body></html>'
  if(html.length>100000)throw Error('Rendered message exceeds the HTML limit')
@@ -2656,19 +2670,24 @@ async function activeTeamAdmin(db:AdminClient,userId:string){
 }
 async function addRuleJob(db:AdminClient,r:any,key:string,recipient:string,vars:any,extra:any={}){
  if(!simpleAddress(recipient))return false
- const template=dbValue(await db.from('sh_email_templates').select('subject,body,archived,language,category,button_label,button_url').eq('id',r.template_id).maybeSingle())
+ const template=dbValue(await db.from('sh_email_templates').select('subject,body,archived,language,category,button_label,button_url,footer,field_defaults').eq('id',r.template_id).maybeSingle())
  if(!template||template.archived||/^(authentication|marketing)$/i.test(template.category))return false
  const access=dbValue(await db.from('sh_email_mail_access').select('active,role').eq('user_id',r.created_by).maybeSingle())
  if(!access?.active||access.role!=='admin'||!await activeTeamAdmin(db,r.created_by))return false
  const mailbox=dbValue(await db.from('sh_email_mailboxes').select('active').eq('email',r.mailbox_email).maybeSingle())
  if(!mailbox?.active)return false
- const values={...vars,email:recipient,recipient_email:recipient,mailbox_email:r.mailbox_email}
+ const values={...template.field_defaults}
+ for(const [k,v] of Object.entries(vars||{}))if(String(v??'').trim())values[k]=v
+ for(const k of ['first_name','full_name','name','recipient_name','client_name','customer_name','contact_name'])if(!values[k]||String(values[k]).includes('@'))values[k]=(!String(values.full_name||'').includes('@')?(k==='first_name'?String(values.full_name||'').split(/\s+/)[0]:values.full_name):'')||(template.language==='es'?'amigo/a':'there')
+ values.greeting=values.greeting||(template.language==='es'?'Hola':'Hi')
+ Object.assign(values,{email:recipient,recipient_email:recipient,mailbox_email:r.mailbox_email})
  const subject=fillTemplate(template.subject,values).replace(/[\r\n]+/g,' ').slice(0,500),body=fillTemplate(template.body,values)
  const button_label=fillTemplate(template.button_label||'',values),button_url=fillTemplate(template.button_url||'',values)
  // Unknown variables are never mailed as literal placeholders.
- const missing=isUnresolved(subject,body,button_label,button_url)||(button_url&&!safeButtonURL(button_url))
+ const footer=template.footer==null?null:fillTemplate(template.footer,values)
+ const missing=isUnresolved(subject,body,button_label,button_url,footer)||(button_url&&!safeButtonURL(button_url))
  const status=r.delivery_mode==='draft'?'draft':r.delivery_mode==='review'||missing?'review':'queued'
- const job={automation_id:r.id,template_id:r.template_id,branded:true,language:template.language,button_label,button_url,owner_id:r.created_by,mailbox_email:r.mailbox_email,recipient,subject,body,status,
+ const job={automation_id:r.id,template_id:r.template_id,branded:true,language:template.language,button_label,button_url,footer,owner_id:r.created_by,mailbox_email:r.mailbox_email,recipient,subject,body,status,
   due_at:new Date(Date.now()+r.delay_minutes*60000).toISOString(),dedupe_key:r.id+':'+key,
   error:missing?'Template contains unresolved variables. Review before sending.':null,...extra}
  const ins=await db.from('sh_email_jobs').upsert(job,{onConflict:'dedupe_key',ignoreDuplicates:true}).select('id')
@@ -2707,7 +2726,7 @@ async function scanIncoming(db:AdminClient,box:string,rules:any[],company:string
      for(const r of candidates){
       const seen=dbValue(await db.from('sh_email_jobs').select('id').eq('automation_id',r.id).eq('recipient',replyTo).gte('created_at',new Date(Date.now()-r.cooldown_hours*3600000).toISOString()).not('status','in','("cancelled","failed")').limit(1))
       if(seen.length)break
-      if(await addRuleJob(db,r,'incoming:'+messageId,replyTo,{first_name:String(parsed.from?.name||from.split('@')[0]).split(' ')[0],sender:from,original_subject:subject},{in_reply_to:messageId,auto_reply:true}))break
+      if(await addRuleJob(db,r,'incoming:'+messageId,replyTo,{first_name:String(parsed.from?.name||'').trim().split(/\s+/)[0],full_name:String(parsed.from?.name||'').trim(),sender:from,original_subject:subject},{in_reply_to:messageId,auto_reply:true}))break
      }
     }
    }
@@ -2737,7 +2756,7 @@ async function processJob(db:AdminClient){
   const rule=j.automation_id?dbValue(await db.from('sh_email_automations').select('enabled').eq('id',j.automation_id).maybeSingle()):null
   if(j.automation_id&&!rule?.enabled){status='cancelled';error='Automation disabled before delivery'}
   else if(access?.active&&box?.active&&perm){
-   if(isUnresolved(j.subject,j.body,j.button_label,j.button_url)){status='failed';error='Unresolved template variables'}
+   if(isUnresolved(j.subject,j.body,j.button_label,j.button_url,j.footer)){status='failed';error='Unresolved template variables'}
    else{
     let content={body:j.body,html:j.html},deliver=true
     if(j.branded||j.newsletter){

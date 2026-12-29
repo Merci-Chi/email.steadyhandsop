@@ -167,6 +167,7 @@ test('branded delivery escapes contact values, renders CTA and unique opt-out li
  assert.ok(body.includes('https://example.org/')&&html.includes('href="https://example.org/"'))
  const link='https://email.steadyhandsop.com/unsubscribe.html?lang=es#'+tables.sh_email_subscribers[0].unsubscribe_token
  assert.ok(body.includes(link)&&html.includes(link))
+ assert.ok(html.includes('assets/logo.png')&&html.includes('assets/wordmark.png')&&html.includes('mailto:support@steadyhandsop.com'))
  assert.throws(()=>brandedMessage({...claimed,cc:'other@example.org'},token))
  assert.throws(()=>brandedMessage({...claimed,button_url:'javascript:alert(1)'},token))
  assert.throws(()=>brandedMessage(claimed))
@@ -182,7 +183,8 @@ test('saved bilingual templates never overwrite other languages and automation s
  const r=tables.sh_email_automations[0]
  assert.equal(r.enabled,false)
  await addRuleJob(db,r,'test',optedIn,{}, {auto_reply:true})
- assert.equal(tables.sh_email_jobs.at(-1).status,'review')
+ assert.equal(tables.sh_email_jobs.at(-1).status,'queued')
+ assert.equal(tables.sh_email_jobs.at(-1).body,'Hi there')
  await addRuleJob(db,r,'another',optedIn,{first_name:'Jamie'},{auto_reply:true})
  const j=tables.sh_email_jobs.at(-1)
  assert.ok(j.branded&&j.auto_reply&&j.body==='Hi Jamie'&&j.status==='queued')
@@ -268,3 +270,15 @@ test('unsubscribe UI sends only on explicit confirmation and clears the fragment
   assert.equal(calls.length,1)
  }
 })
+
+test('custom greeting, footer and fallback are rendered and unresolved fields cannot send',async()=>{
+ const input=batch({subject:'{{greeting}} {{first_name}}',body:'{{greeting}} {{first_name}}, please send {{requested_information}}.',footer:'Questions? support@steadyhandsop.com {{footer_note}}',recipients:[{email:optedIn,variables:{greeting:'Good afternoon',requested_information:'the logo',footer_note:'Thank you'}}]})
+ assert.equal((await invoke('queue_batch',input)).data.queued,1)
+ const j=tables.sh_email_jobs.at(-1)
+ assert.equal(j.body,'Good afternoon there, please send the logo.')
+ assert.equal(j.footer,'Questions? support@steadyhandsop.com Thank you')
+ const rendered=brandedMessage(j)
+ assert.ok(rendered.html.includes('Good afternoon there')&&rendered.html.includes('Thank you')&&!rendered.html.includes('Unsubscribe'))
+ assert.ok(rendered.body.includes('Questions? support@steadyhandsop.com Thank you'))
+ assert.equal((await invoke('queue_batch',batch({footer:'{{missing_footer}}'}))).status,400)
+});

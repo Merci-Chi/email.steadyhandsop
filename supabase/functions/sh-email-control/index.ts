@@ -21,12 +21,22 @@ function checkButton(label:string,url:string,allowTemplate:boolean){
  try{dest=new URL(url)}catch{throw Error('Enter a secure HTTPS button URL')}
  assert(/^https:\/\//i.test(url)&&!dest.username&&!dest.password&&!/[\s"<>\\]/.test(url),'Enter a secure HTTPS button URL')
 }
+function fieldDefaults(b:any){
+ const output:Record<string,string>=Object.create(null)
+ if(b&&typeof b==='object'&&!Array.isArray(b)){
+  const entries=Object.entries(b)
+  assert(entries.length<=100,'Too many customizable fields')
+  for(const [k,v] of entries)if(/^[a-zA-Z0-9_]{1,64}$/.test(k)&&!['email','recipient_email','mailbox_email','__proto__','constructor','prototype'].includes(k))output[k]=bounded(v,2000)
+ }
+ return output
+}
 function messageFields(b:any,allowTemplate:boolean){
  const subject=bounded(b.subject,500),body=bounded(b.body,100000),button_label=bounded(b.button_label,100),button_url=bounded(b.button_url,2048)
  assert(subject&&body&&!/[\r\n]/.test(subject),'Enter a subject and message')
- assert(allowTemplate||!unresolved(subject,body,button_label,button_url),'Replace unresolved template variables before sending')
+ const footer=b.footer==null?null:bounded(b.footer,4000)
+ assert(allowTemplate||!unresolved(subject,body,button_label,button_url,footer),'Replace unresolved template variables before sending')
  checkButton(button_label,button_url,allowTemplate)
- return {subject,body,button_label,button_url}
+ return {subject,body,button_label,button_url,footer}
 }
 function pageFields(b:any){
  const limit=Math.min(100,Math.max(1,Math.trunc(Number(b.limit)||100)))
@@ -136,12 +146,14 @@ async function queueBatch(db:any,b:any,user:any,token:string,allowed:(email:stri
  for(const r of recipients.values()){
   if(!eligible.has(r.email))continue
   const variables:Record<string,string>=Object.create(null)
-  for(const [key,val] of Object.entries({...b.variables,...r.variables})){
+  for(const [key,val] of Object.entries({...template?.field_defaults,...b.variables,...r.variables})){
    if(/^[a-zA-Z0-9_]{1,64}$/.test(key))variables[key]=bounded(val,2000)
   }
+  for(const k of ['first_name','full_name','name','recipient_name','client_name','customer_name','contact_name'])if(!variables[k]||variables[k].includes('@'))variables[k]=(!variables.full_name?.includes('@')?(k==='first_name'?variables.full_name?.split(/\s+/)[0]:variables.full_name):'')|| (language==='es'?'amigo/a':'there')
+  variables.greeting=variables.greeting||(language==='es'?'Hola':'Hi')
   variables.recipient_email=r.email;variables.email=r.email;variables.mailbox_email=mailbox_email
-  const fill=(key:string)=>String(r[key]??b[key]??template?.[key]??'').replace(/\{\{\s*(\w+)\s*\}\}/g,(match,k)=>variables[k]??match)
-  const message=messageFields({subject:fill('subject'),body:fill('body'),button_label:fill('button_label'),button_url:fill('button_url')},status!=='queued')
+  const fill=(key:string)=>String(r[key]??b[key]??template?.[key]??'').replace(/\{\{\s*(\w+)\s*\}\}/g,(match,k)=>variables[k]?.trim()?variables[k]:match)
+  const message=messageFields({subject:fill('subject'),body:fill('body'),button_label:fill('button_label'),button_url:fill('button_url'),footer:(r.footer??b.footer??template?.footer)==null?null:fill('footer')},status!=='queued')
   const row={...message,recipient:r.email,owner_id:user.id,mailbox_email,status,due_at,batch_id,newsletter,language,branded:true,
    template_id:template?.id||null,dedupe_key:'batch:'+user.id+':'+batch_id+':'+r.email}
   bytes+=attachmentBytes+new TextEncoder().encode(JSON.stringify(row)).length
@@ -228,7 +240,7 @@ Deno.serve(async req=>{
  }
  if(action==='state'){
   const {offset,limit,query}=pageFields(b)
-  let jobsQ=db.from('sh_email_jobs').select('id,automation_id,owner_id,mailbox_email,recipient,cc,bcc,subject,body,status,due_at,created_at,updated_at,error,provider_id,auto_reply,button_label,button_url,newsletter,language,branded,batch_id,template_id',{count:'exact'}).order('created_at',{ascending:false}).order('id')
+  let jobsQ=db.from('sh_email_jobs').select('id,automation_id,owner_id,mailbox_email,recipient,cc,bcc,subject,body,status,due_at,created_at,updated_at,error,provider_id,auto_reply,button_label,button_url,footer,newsletter,language,branded,batch_id,template_id',{count:'exact'}).order('created_at',{ascending:false}).order('id')
   if(!isAdmin)jobsQ=jobsQ.eq('owner_id',user.id).in('mailbox_email',boxes.map((x:any)=>x.email)).eq('branded',false)
   if(b.status==='scheduled'||b.status==='queued'){
    const now=new Date().toISOString()
@@ -256,7 +268,7 @@ Deno.serve(async req=>{
   const preset_key=bounded(b.preset_key,100)||null
   assert(!preset_key||/^[a-z0-9_-]+$/i.test(preset_key),'Invalid preset name')
   const value={name:bounded(b.name,120),category:bounded(b.category,80)||'General',...messageFields(b,true),
-   language:languageOf(b.language),preset_key,updated_at:new Date().toISOString()}
+   language:languageOf(b.language),field_defaults:fieldDefaults(b.field_defaults),preset_key,updated_at:new Date().toISOString()}
   assert(value.name,'Enter a template name')
   let row
   if(b.id){
@@ -331,7 +343,7 @@ Deno.serve(async req=>{
   if(op==='cancel')update.status='cancelled'
   else if(op==='approve'||op==='send_now'){
    assert(allowed(j.mailbox_email),'Mailbox is not active')
-   assert(!unresolved(j.subject,j.body,j.button_label,j.button_url),'Replace unresolved template variables before approving')
+   assert(!unresolved(j.subject,j.body,j.button_label,j.button_url,j.footer),'Replace unresolved template variables before approving')
    if(j.branded)messageFields(j,false)
    assert(j.status!=='failed','Create a new job after reviewing a confirmed failure')
    update.status='queued'
