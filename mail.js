@@ -1,9 +1,9 @@
 // Multi-mailbox patch for mail.js.
 // Replace the existing account bootstrap/callMailFunction usage with this version,
 // or use this file as a full replacement if your current UI element IDs match mail.html.
-import { createPrivatePush } from './private-push.js?v=2026.12.28.4'
+import { createPrivatePush } from './private-push.js?v=2026.12.29.1'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4'
-import { mountEmail, plainEmail } from './email-renderer.js?v=2026.12.28.4'
+import { mountEmail, plainEmail } from './email-renderer.js?v=2026.12.29.1'
 import { createDraftBackup } from './draft-backup.js?v=20261215-hostinger-v4'
 const SUPABASE_URL='https://glonbvrcudwuzjundrii.supabase.co'
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VZbed_uuOXSE744UrAfHXw_z2xDdYtr'
@@ -108,7 +108,8 @@ function getSavedOpenMessage(){
   const viewCombined=params.get('viewCombined')
   return mailbox||folder||uid||viewFolder?{mailbox,folder,uid,viewFolder,viewMailbox,viewCombined}:null
 }
-let selectedIds=new Set(),selectionMode=false,longPressTimer=null
+const messageSelection=window.SHSelection.create()
+let selectedIds=messageSelection.selected,selectionMode=false,longPressTimer=null
 let mailPage=0,mailPageSize=20,mailHasMore=false,mailLoading=false,searchTimer=null
 const accountList=document.getElementById('accountList'),mailboxHeading=document.getElementById('mailboxHeading'),mailboxAddress=document.getElementById('mailboxAddress')
 const messageList=document.getElementById('messageList'),readerPanel=document.getElementById('readerPanel'),searchInput=document.getElementById('searchInput'),mailFilter=document.getElementById('mailFilter'),mailSort=document.getElementById('mailSort'),loadMoreWrap=document.getElementById('loadMoreWrap'),loadMoreBtn=document.getElementById('loadMoreBtn'),pullRefreshIndicator=document.getElementById('pullRefreshIndicator'),composeModal=document.getElementById('composeModal'),composeFrom=document.getElementById('composeFrom')
@@ -532,6 +533,7 @@ async function sendPendingUndoMessage(){
 async function queueUndoSend(){
   if(attachmentReads)throw new Error('Wait until attachments finish loading and backing up.')
   if(pendingUndoPayload||sendInProgress||sendPreparing)throw new Error('Another message is already being prepared or sent.')
+  if(missingTemplateFields())throw new Error('Complete the highlighted template fields before sending.')
   const payload=composeSendPayload()
   if(!payload.to&&!payload.cc&&!payload.bcc)throw new Error('Enter at least one recipient.')
   sendPreparing=true
@@ -1123,7 +1125,7 @@ async function loadMessages({reset=true,force=false}={}){
   if(reset&&!currentScope){
     setMailboxWarning('')
     if(viewLoadedKey)listScrollByView.set(viewLoadedKey,position)
-    selectedIds.clear();selectionMode=false;currentMessages=[];mailPage=0;mailHasMore=false;mailboxPages={}
+    messageSelection.clear();selectionMode=false;currentMessages=[];mailPage=0;mailHasMore=false;mailboxPages={}
     if(!query&&(restoreSessionMailboxCache()||restoreMailboxSnapshot())){renderMessages();updateLoadMore()}
     else renderMessageListSkeleton()
   }
@@ -1282,7 +1284,7 @@ function renderMessages(){
   }).join(''):'<div class="empty-reader" style="height:220px"><strong>No messages</strong><span>This folder is empty.</span></div>'
 
   messageList.querySelectorAll('[data-id]').forEach(r=>r.onclick=e=>{
-    if(selectionMode){e.preventDefault();toggleSelected(r.dataset.id);return}
+    if(selectionMode||e.ctrlKey||e.metaKey||e.shiftKey){e.preventDefault();toggleSelected(r.dataset.id,e);return}
     const message=findMessage(r.dataset.id)
     listScrollByView.set(listViewKey(),isMobileMenuMode()?window.scrollY:messageList.scrollTop)
     if(message){
@@ -1307,15 +1309,15 @@ function renderMessages(){
     }
     loadMessage(r.dataset.id)
   })
-  messageList.querySelectorAll('[data-star-id]').forEach(btn=>btn.onclick=async e=>{e.stopPropagation();if(selectionMode){toggleSelected(btn.dataset.starId);return}await toggleMessageFlag(btn.dataset.starId)})
-  messageList.querySelectorAll('[data-select-id]').forEach(btn=>btn.onclick=e=>{e.stopPropagation();toggleSelected(btn.dataset.selectId)})
+  messageList.querySelectorAll('[data-star-id]').forEach(btn=>btn.onclick=async e=>{e.stopPropagation();if(selectionMode){toggleSelected(btn.dataset.starId,e);return}await toggleMessageFlag(btn.dataset.starId)})
+  messageList.querySelectorAll('[data-select-id]').forEach(btn=>btn.onclick=e=>{e.stopPropagation();toggleSelected(btn.dataset.selectId,e)})
   attachLongPressHandlers()
   attachMessageSwipeHandlers()
   updateBulkToolbar()
 }
 
 function visibleMessageIds(){
-  return filteredMessages().map(messageKey)
+  return groupedMessages().map(thread=>messageKey(thread.latest))
 }
 async function loadUnreadCount(){
   const badge=document.getElementById('inboxUnreadCount')
@@ -1343,17 +1345,20 @@ function enterSelectionMode(uid){
 }
 function exitSelectionMode(){
   selectionMode=false
-  selectedIds.clear()
+  messageSelection.clear()
   renderMessages()
 }
-function toggleSelected(uid){
+function toggleSelected(uid,e={}){
   const id=String(uid)
   selectionMode=true
-  if(selectedIds.has(id))selectedIds.delete(id)
-  else selectedIds.add(id)
+  messageSelection.click(id,visibleMessageIds(),e)
   if(!selectedIds.size)selectionMode=false
   renderMessages()
 }
+messageList.addEventListener('keydown',e=>{
+  if(activeFolder==='Drafts'&&!providerDraftsMode)return
+  if(messageSelection.key(e,visibleMessageIds())){selectionMode=selectedIds.size>0;renderMessages()}
+})
 function updateBulkToolbar(){
   if(!bulkToolbar)return
   bulkToolbar.hidden=!selectionMode
@@ -2082,7 +2087,7 @@ async function renderSavedDraftList(){
   if(activeFolder!=='Drafts'||providerDraftsMode)return
   mailboxHeading.textContent=showDeletedDrafts?'Deleted drafts':'Drafts & recovery'
   mailboxAddress.textContent='Device and Supabase backups · Hostinger mail sync'
-  selectionMode=false;selectedIds.clear();currentMessages=[];updateBulkToolbar();updateLoadMore()
+  selectionMode=false;messageSelection.clear();currentMessages=[];updateBulkToolbar();updateLoadMore()
   const {rows,connected}=await draftBackup.list()
   for(const row of rows)if(draftBackup.isSynced(row))queueProviderDraft(row)
   if(request!==draftListRequest||activeFolder!=='Drafts'||providerDraftsMode)return
@@ -2263,7 +2268,7 @@ function formatDate(v){if(!v)return'';const d=new Date(v);return Number.isNaN(d.
 function formatFullDate(v){if(!v)return'';const d=new Date(v);return Number.isNaN(d.getTime())?v:d.toLocaleString()}
 searchInput?.addEventListener('input',()=>{
   clearTimeout(searchTimer);activeListRequest++;mailLoading=false
-  selectedIds.clear();selectionMode=false
+  messageSelection.clear();selectionMode=false
   searchTimer=setTimeout(()=>loadMessages({reset:true}),250)
 })
 
@@ -2318,8 +2323,7 @@ document.getElementById('bulkCloseBtn')?.addEventListener('click',exitSelectionM
 function toggleSelectAllVisible(){
   const ids=visibleMessageIds()
   const allSelected=ids.length&&ids.every(id=>selectedIds.has(id))
-  if(allSelected)ids.forEach(id=>selectedIds.delete(id))
-  else ids.forEach(id=>selectedIds.add(id))
+  messageSelection.setPage(ids,!allSelected)
   selectionMode=selectedIds.size>0
   renderMessages()
 }
@@ -2346,7 +2350,7 @@ document.querySelectorAll('.folder').forEach(btn=>btn.addEventListener('click',a
   activeMessageId=null
   activeMessage=null
   clearOpenMessage()
-  selectedIds.clear();selectionMode=false
+  messageSelection.clear();selectionMode=false
   document.querySelectorAll('.folder').forEach(x=>x.classList.toggle('active',x===btn))
   renderAccounts()
   if(mailFilter)mailFilter.value='all'
@@ -2708,14 +2712,34 @@ async function queueApi(action,data={}){
 }
 let availableTemplates=[]
 const templateSelect=document.getElementById('composeTemplate')
-queueApi('state').then(s=>{availableTemplates=s.templates.filter(t=>!t.archived);if(templateSelect)templateSelect.innerHTML='<option value="">Choose a template</option>'+availableTemplates.map(t=>'<option value="'+sigEsc(t.id)+'">'+sigEsc(t.name)+'</option>').join('')}).catch(()=>{})
-templateSelect?.addEventListener('change',()=>{const t=availableTemplates.find(t=>t.id===templateSelect.value);if(!t)return;if((composeSubject.value||composeBody.value)&&!confirm('Replace the subject and body with this template?')){templateSelect.value='';return}composeSubject.value=t.subject;composeBody.value=t.body;scheduleDraftSave()})
+// Personal inserts use saved, approved templates. Audience and rule management stays in Admin.
+function missingTemplateFields(){
+  for(const field of [composeSubject,composeBody]){
+    const token=/\{\{\s*[\w.]+\s*\}\}/.exec(field.value)
+    if(token){field.focus();field.setSelectionRange(token.index,token.index+token[0].length);return true}
+  }
+  return false
+}
+queueApi('state',{limit:1}).then(s=>{
+  availableTemplates=(s.templates||[]).filter(t=>!t.archived&&!/^(authentication|marketing|auto replies)$/i.test(t.category||''))
+  if(templateSelect)templateSelect.innerHTML='<option value="">Choose a template</option>'+availableTemplates.map(t=>'<option value="'+sigEsc(t.id)+'">'+sigEsc(t.name)+(t.language==='es'?' · ES':'')+'</option>').join('')
+}).catch(()=>{if(templateSelect)templateSelect.innerHTML='<option value="">Templates unavailable</option>'})
+templateSelect?.addEventListener('change',()=>{
+  const t=availableTemplates.find(t=>t.id===templateSelect.value)
+  if(!t)return
+  if((composeSubject.value||composeBody.value)&&!confirm('Replace the subject and body with this template?')){templateSelect.value='';return}
+  composeSubject.value=t.subject
+  composeBody.value=t.body+(t.button_url?'\n\n'+(t.button_label||'Link')+' — '+t.button_url:'')
+  scheduleDraftSave()
+  document.getElementById('composeStatus').textContent=missingTemplateFields()?'Replace each {{field}} before sending.':''
+})
 const scheduleArea=document.getElementById('composeScheduleArea'),scheduleDate=document.getElementById('composeScheduleDate')
 document.getElementById('composeScheduleBtn')?.addEventListener('click',()=>{scheduleArea.hidden=!scheduleArea.hidden;if(!scheduleArea.hidden){const d=new Date(Date.now()+3600000);scheduleDate.value=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)}})
 document.getElementById('composeScheduleConfirm')?.addEventListener('click',async()=>{
  if(sendPreparing||attachmentReads)return
  const status=document.getElementById('composeStatus'),due=new Date(scheduleDate.value)
  if(!Number.isFinite(due.getTime())||due<=new Date()){status.textContent='Choose a future time.';return}
+ if(missingTemplateFields()){status.textContent='Complete the template fields before scheduling.';return}
  const p=composeSendPayload()
  if(!p.to){status.textContent='Enter a recipient.';return}
  if(!confirm('Schedule this message for '+due.toLocaleString()+'?'))return
@@ -2724,6 +2748,6 @@ document.getElementById('composeScheduleConfirm')?.addEventListener('click',asyn
   await queueApi('queue_message',{...p,recipient:p.to,due_at:due.toISOString(),status:'queued'})
   // Only close after the server accepts and durably records the scheduled job.
   if(composeDraftRecord){const saved=draftBackup.mark(composeDraftRecord,'discarded',{discarded_from_status:'draft'});await saved.local;void draftBackup.sync(saved.row)}
-  hideComposeAfterBackup();scheduleArea.hidden=true;updateSendToast('Email scheduled. Manage it in Email Queue.',false,6500)
+  hideComposeAfterBackup();scheduleArea.hidden=true;updateSendToast('Email scheduled. Administrators can manage it in Email Center.',false,6500)
  }catch(e){status.textContent=e.message}finally{btn.disabled=false;sendPreparing=false}
 })

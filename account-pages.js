@@ -1,4 +1,4 @@
-import { createPrivatePush } from './private-push.js?v=2026.12.28.4'
+import { createPrivatePush } from './private-push.js?v=2026.12.29.1'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4'
 const SUPABASE_URL='https://glonbvrcudwuzjundrii.supabase.co'
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VZbed_uuOXSE744UrAfHXw_z2xDdYtr'
@@ -88,7 +88,6 @@ if(accessError||!(accessRows||[]).some(row=>row.active)){await supabase.auth.sig
 const canManageEmails=!accessError&&(accessRows||[]).some(row=>row?.active===true&&String(row?.role||'').toLowerCase()==='admin')
 const manageEmailsLink=document.getElementById('manageEmailsLink')
 if(manageEmailsLink)manageEmailsLink.hidden=!canManageEmails
-if(location.pathname.endsWith('/manage-emails.html')&&!canManageEmails){location.replace('mail.html');throw new Error('No access')}
 
 const accountList=document.getElementById('accountList')
 async function loadSidebarMailboxes(){
@@ -616,98 +615,7 @@ mailRuleForm?.addEventListener('submit',async e=>{
 })
 
 
-const HIDDEN_ADMIN_EMAILS=new Set()
-function isHiddenAdminEmail(value=''){return HIDDEN_ADMIN_EMAILS.has(String(value||'').trim().toLowerCase())}
-
-let adminState={users:[],mailboxes:[]}
-async function adminApi(action,payload={}){
-  const {data,error}=await supabase.functions.invoke('sh-email-manage-users',{body:{action,...payload}})
-  if(error)throw error
-  if(data?.error)throw new Error(data.error)
-  return data
-}
-async function loadAdminData(){
-  const emailHost=document.getElementById('managedEmailList')
-  const userHost=document.getElementById('companyUserList')
-  if(!emailHost||!userHost)return
-  emailHost.innerHTML='<div class="admin-loading">Loading email accounts…</div>'
-  userHost.innerHTML='<div class="admin-loading">Loading users…</div>'
-  try{
-    adminState=await adminApi('list')
-    renderMailboxes()
-    renderUsers()
-  }catch(e){
-    console.error(e)
-    emailHost.innerHTML=`<div class="admin-empty">${esc(e.message||'Unable to load email accounts.')}</div>`
-    userHost.innerHTML=`<div class="admin-empty">${esc(e.message||'Unable to load users.')}</div>`
-  }
-}
-function renderMailboxes(){
-  const host=document.getElementById('managedEmailList')
-  const boxes=adminState.mailboxes||[]
-  if(!boxes.length){host.innerHTML='<div class="admin-empty">No @steadyhandsop.com email accounts yet.</div>';return}
-  host.innerHTML=boxes.map(box=>{
-    const access=(box.users||[]).filter(u=>!isHiddenAdminEmail(u.email)&&String(u.email||'').toLowerCase().endsWith('@steadyhandsop.com'))
-    return `<div class="admin-email-row"><div class="admin-email-copy"><strong>${esc(box.email)}</strong><span>${box.pending?'Requested email — not active yet':'Active mailbox'}</span></div><div class="admin-row-right"><span class="admin-badge ${box.pending?'pending':'active'}">${box.pending?'Pending':'Active'}</span>${access.length?access.map(u=>`<span class="access-chip">${esc(u.display_name||u.email)}</span>`).join(''):'<span class="access-chip">No assigned users</span>'}</div></div>`
-  }).join('')
-}
-function renderUsers(){
-  const host=document.getElementById('companyUserList')
-  const users=(adminState.users||[]).filter(u=>!isHiddenAdminEmail(u.email)&&String(u.email||'').toLowerCase().endsWith('@steadyhandsop.com'))
-  if(!users.length){host.innerHTML='<div class="admin-empty">No users yet.</div>';return}
-  host.innerHTML=users.map(u=>{
-    const isAdmin=String(u.role||'').toLowerCase()==='admin'
-    const mailboxMarkup=(u.mailboxes||[]).length
-      ?(u.mailboxes||[]).map(m=>`<span class="access-chip">${esc(m)}</span>`).join('')
-      :'<span class="access-chip">No mailbox access</span>'
-    const action=isAdmin
-      ?'<span class="admin-badge active">Admin · all mailboxes</span>'
-      :`<button class="manage-access-btn" data-manage-user="${esc(u.id)}" type="button">Manage access</button>`
-    return `<div class="admin-user-row"><div class="admin-user-copy"><strong>${esc(u.display_name||u.email)}</strong><span>${esc(u.email)}</span></div><div class="admin-row-right">${mailboxMarkup}${action}</div></div>`
-  }).join('')
-  host.querySelectorAll('[data-manage-user]').forEach(btn=>btn.onclick=()=>openAccessModal(btn.dataset.manageUser))
-}
-function mailboxToggleMarkup(box,checked=false){
-  return `<label class="mailbox-toggle"><span class="mailbox-toggle-copy"><strong>${esc(box.email)}</strong><small>${box.pending?'Pending request':'Active mailbox'}</small></span><span class="switch"><input type="checkbox" value="${esc(box.email)}" ${checked?'checked':''}><span></span></span></label>`
-}
-function openAccessModal(userId){
-  const u=(adminState.users||[]).find(x=>x.id===userId);if(!u)return
-  document.getElementById('accessUserId').value=u.id
-  document.getElementById('accessModalTitle').textContent=`Mailbox access — ${u.display_name||u.email}`
-  document.getElementById('accessMailboxChoices').innerHTML=(adminState.mailboxes||[]).map(b=>mailboxToggleMarkup(b,(u.mailboxes||[]).includes(b.email))).join('')
-  document.getElementById('accessMessage').textContent=''
-  document.getElementById('accessModal').classList.remove('hidden')
-}
-document.getElementById('closeAccessModalBtn')?.addEventListener('click',()=>document.getElementById('accessModal').classList.add('hidden'))
-document.getElementById('accessForm')?.addEventListener('submit',async e=>{
-  e.preventDefault()
-  const msg=document.getElementById('accessMessage')
-  const userId=document.getElementById('accessUserId').value
-  const mailboxes=[...document.querySelectorAll('#accessMailboxChoices input:checked')].map(x=>x.value)
-  msg.textContent='Saving…'
-  try{await adminApi('set_permissions',{user_id:userId,mailboxes});document.getElementById('accessModal').classList.add('hidden');await loadAdminData()}catch(err){msg.textContent=err.message||'Unable to save access.'}
-})
-document.getElementById('openAddUserBtn')?.addEventListener('click',()=>{
-  document.getElementById('addUserForm').reset()
-  document.getElementById('addUserMessage').textContent=''
-  document.getElementById('newUserMailboxChoices').innerHTML=(adminState.mailboxes||[]).map(b=>mailboxToggleMarkup(b,false)).join('')
-  document.getElementById('addUserModal').classList.remove('hidden')
-})
-document.getElementById('closeAddUserBtn')?.addEventListener('click',()=>document.getElementById('addUserModal').classList.add('hidden'))
-document.getElementById('addUserForm')?.addEventListener('submit',async e=>{
-  e.preventDefault()
-  const msg=document.getElementById('addUserMessage')
-  const prefix=document.getElementById('newUserEmailPrefix').value.trim().toLowerCase().replace(/[^a-z0-9._-]+/g,'').replace(/^[._-]+|[._-]+$/g,'')
-  const display_name=document.getElementById('newUserDisplayName').value.trim()
-  const password=document.getElementById('newUserPassword').value
-  const mailboxes=[...document.querySelectorAll('#newUserMailboxChoices input:checked')].map(x=>x.value)
-  if(!prefix){msg.textContent='Enter a valid email name.';return}
-  msg.textContent='Creating user…'
-  try{await adminApi('create_user',{email:`${prefix}@steadyhandsop.com`,display_name,password,mailboxes});document.getElementById('addUserModal').classList.add('hidden');await loadAdminData()}catch(err){msg.textContent=err.message||'Unable to create user.'}
-})
-document.getElementById('refreshAdminDataBtn')?.addEventListener('click',loadAdminData)
-
 document.querySelector('.signout')?.addEventListener('click',async e=>{e.preventDefault();await privatePush.unregister();localStorage.setItem(NOTIFY_ENABLED_KEY,'false');await supabase.auth.signOut();location.replace('index.html')})
 function esc(v=''){return String(v).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#039;','"':'&quot;'}[c]))}
 
-await loadAdminData()
+

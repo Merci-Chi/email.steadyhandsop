@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<title>Newsletter preferences | Steady Hands</title>
+<link rel="icon" href="assets/login/logo.png">
+<style>
+*{box-sizing:border-box}body{margin:0;padding:1.5rem;min-height:100svh;display:grid;place-items:center;background:#eef4fc;color:#132945;font:1rem/1.6 system-ui,sans-serif}
+main{max-width:30rem;background:white;border:1px solid #d4e2f3;border-radius:1rem;box-shadow:0 12px 36px #18375710;padding:2rem}h1{font:700 2rem/1.14 Georgia,serif}
+strong{font-size:.78rem;letter-spacing:.13em;color:#215399}button{display:inline-flex;align-items:center;gap:.6rem;cursor:pointer;background:#155bad;color:white;border:none;border-radius:.55rem;font:inherit;font-weight:650;padding:.7rem 1.1rem}button[hidden]{display:none}button:disabled{opacity:.6}
+</style>
+</head>
+<body>
+<main>
+<strong>STEADY HANDS OPERATIONS</strong>
+<h1>Newsletter preferences</h1>
+<p role="status">Unsubscribe from Steady Hands newsletters? You’ll still receive messages about your account and services.</p>
+<button type="button" hidden><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><path d="M20 11V5H3v14h8M3 5l9 7 8-7m-6 9 7 7m0-7-7 7"/></svg><span>Unsubscribe</span></button>
+<noscript>Enable JavaScript to use this link.</noscript>
+</main>
+<script type="module">
+import {URL as project,PUBLISHABLE_KEY} from './config.js'
+const token=location.hash.slice(1),message=document.querySelector('p'),button=document.querySelector('button')
+const es=new URLSearchParams(location.search).get('lang')==='es'
+if(es){
+ document.documentElement.lang='es'
+ document.querySelector('h1').textContent='Preferencias del boletín'
+ message.textContent='¿Quieres dejar de recibir los boletines de Steady Hands? Seguirás recibiendo mensajes sobre tu cuenta y servicios.'
+ button.querySelector('span').textContent='Cancelar suscripción'
+}
+if(location.protocol!=='https:'||!/^([0-9a-f]{8}-)([0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(token)){
+ message.textContent=es?'Usa el enlace completo del boletín.':'Open the complete link from your newsletter.'
+}else{
+ button.hidden=false
+ button.addEventListener('click',async()=>{
+  button.disabled=true
+  try{
+   const response=await fetch(project+'/functions/v1/sh-email-control',{method:'POST',headers:{apikey:PUBLISHABLE_KEY,'Content-Type':'application/json'},body:JSON.stringify({action:'unsubscribe',token})})
+   if(!response.ok||!(await response.json()).ok)throw Error()
+   button.hidden=true
+   history.replaceState(null,'',location.pathname+location.search)
+   message.textContent=es?'Tu solicitud se ha procesado.':'Your unsubscribe request has been processed.'
+  }catch{
+   message.textContent=es?'No se pudo procesar la solicitud. Inténtalo de nuevo.':'We couldn’t process your request. Please try again.'
+   button.disabled=false
+  }
+ })
+}
+</script>
+</body>
+</html>

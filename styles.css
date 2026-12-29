@@ -1589,3 +1589,13 @@ body.email-fullscreen-open{overflow:hidden}
 .sidebar .folder:hover,.sidebar .utility-link:hover,.sidebar .account-btn:hover{background:#edf4fd;color:#1458a0}
 .compose{background:#247bed;color:#fff}.compose:hover{background:#17498f}
 input:focus,select:focus,textarea:focus{border-color:#2268b3;box-shadow:0 0 0 3px #247bed22}
+
+/* Match the admin typography while retaining the mailbox blue palette. */
+body.mail-page #mailboxHeading,body.account-page .account-card h2,.mail-page .topbar-email-label,.account-page .topbar-email-label{
+ font-family:Georgia,'Times New Roman',serif!important;font-weight:700;letter-spacing:-.03em;line-height:1.14
+}
+body.mail-page #mailboxHeading{font-size:clamp(24px,2vw,32px);color:#102945}
+body.mail-page .mailbox-title,body.account-page .mailbox-title{font-size:10px;text-transform:uppercase;color:#526783;letter-spacing:.14em;font-weight:800}
+body.mail-page .message-row-wrap.selected{box-shadow:inset 3px 0 #247bed;background:#ecf5ff}
+body.mail-page :is(.message-row,.message-star,.message-select){user-select:none;-webkit-user-select:none}
+body.mail-page .message-select:focus-visible{outline:2px solid #247bed;outline-offset:-3px}

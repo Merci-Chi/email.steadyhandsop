@@ -1,112 +1,14 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><script>if(location.hostname==="email.steadyhandsop.com"&&location.protocol!=="https:"){document.documentElement.style.visibility="hidden";location.replace("https://email.steadyhandsop.com"+location.pathname+location.search+location.hash)}</script>
-  <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <meta name="sh-email-app-version" content="2026.12.28.4">
-  <meta name="theme-color" content="#102a56">
-  <title>Automations | Steady Hands Email</title>
-  <link rel="icon" type="image/png" sizes="16x16" href="/favicons/favicon-16x16.png?v=20261228-email-1">
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicons/favicon-32x32.png?v=20261228-email-1">
-  <link rel="icon" type="image/png" sizes="48x48" href="/favicons/favicon-48x48.png?v=20261228-email-1">
-  <link rel="shortcut icon" type="image/x-icon" href="/favicons/favicon.ico?v=20261228-email-1">
-  <link rel="apple-touch-icon" sizes="180x180" href="/favicons/apple-touch-icon.png?v=20261228-email-1">
-  <link rel="manifest" href="/manifest.json?v=20261228-email-1">
-  <link rel="stylesheet" href="styles.css?v=2026.12.28.4">
-  <link rel="stylesheet" href="viewport-lock.css?v=2026.12.28.4">
-  <script src="viewport-lock.js?v=2026.12.28.4" defer></script>
-  <link rel="stylesheet" href="workflow.css?v=2026.12.28.4">
-  <script src="sidebar-state.js?v=2026.12.28.4" defer></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="refresh" content="0;url=https://admin.steadyhandsop.com/email-automations.html">
+<title>Email Center • Steady Hands Admin</title>
+<link rel="stylesheet" href="viewport-lock.css?v=2026.12.29.1">
+<script src="viewport-lock.js?v=2026.12.29.1" defer></script>
+<script>location.replace('https://admin.steadyhandsop.com/email-automations.html')</script>
 </head>
-<body class="account-page workflow-page">
-  <header class="topbar">
-    <div class="topbar-left">
-      <button class="mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="Open menu" aria-controls="mailSidebar" aria-expanded="false">
-        <span></span><span></span><span></span><b class="phone-label">Menu</b>
-      </button>
-      <img class="topbar-main-logo" src="/assets/logo.png" alt="Steady Hands LLC logo">
-      <a class="topbar-brand" href="https://steadyhandsop.com" aria-label="Steady Hands LLC home">
-        <div class="topbar-brand-images">
-          <img class="topbar-brand-text" src="/assets/wordmark-white.png" alt="Steady Hands LLC">
-          
-        </div>
-        <span class="topbar-email-label">Email</span>
-      </a>
-    </div>
-    <div class="topbar-actions">
-      <a class="signout" href="index.html">Sign out</a>
-    </div>
-  </header>
-  <main class="account-shell">
-    
-    <div class="mobile-menu-overlay" id="mobileMenuOverlay" hidden></div>
-    <aside class="sidebar" id="mailSidebar" aria-label="Mailbox navigation">
-      <div class="mobile-sidebar-head">
-        <strong>Menu</strong>
-        <button class="mobile-menu-close" id="mobileMenuClose" type="button" aria-label="Close menu">× <span class="phone-label">Close</span></button>
-      </div>
-      <a class="compose" href="mail.html" style="text-decoration:none">
-        <span class="btn-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 5v14"></path>
-            <path d="M5 12h14"></path>
-          </svg>
-        </span>
-        <span>Compose</span>
-      </a>
-
-      <div class="mailbox-title">Mailboxes</div>
-      <nav id="accountList" class="account-list" aria-label="Email accounts"></nav>
-
-      <div class="folder-list">
-        <a class="folder" href="mail.html?folder=Inbox" style="text-decoration:none">
-          <span class="folder-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h4l2 3h4l2-3h4"></path><path d="M4 13V7a2 2 0 0 1 2-2h3l2 2h7a2 2 0 0 1 2 2v4"></path><path d="M5 13h14v4a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"></path></svg></span>
-          <span class="folder-text">Inbox</span>
-        </a>
-        <a class="folder" href="mail.html?folder=Sent" style="text-decoration:none">
-          <span class="folder-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"></path><path d="M22 2 15 22l-4-9-9-4Z"></path></svg></span>
-          <span class="folder-text">Sent</span>
-        </a>
-        <a class="folder" href="mail.html?folder=Drafts" style="text-decoration:none">
-          <span class="folder-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></span>
-          <span class="folder-text">Drafts</span>
-        </a>
-        <a class="folder" href="mail.html?folder=Starred" style="text-decoration:none"><span class="folder-icon" aria-hidden="true">★</span><span class="folder-text">Starred</span></a>
-        <a class="folder" href="mail.html?folder=Archive" style="text-decoration:none">
-          <span class="folder-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1"></rect><path d="M5 9v10h14V9"></path><path d="M10 13h4"></path></svg></span>
-          <span class="folder-text">Archive</span>
-        </a>
-        <a class="folder" href="mail.html?folder=Junk" style="text-decoration:none"><span class="folder-icon" aria-hidden="true">!</span><span class="folder-text">Spam</span></a>
-        <a class="folder" href="mail.html?folder=Trash" style="text-decoration:none">
-          <span class="folder-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg></span>
-          <span class="folder-text">Trash</span>
-        </a>
-      </div>
-
-      <nav class="utility-nav" aria-label="Account navigation">
-        <a class="utility-link active" aria-current="page" href="automations.html"><span class="utility-icon" aria-hidden="true">↻</span><span>Automations</span></a>
-        <a class="utility-link" href="templates.html"><span class="utility-icon" aria-hidden="true">▤</span><span>Templates</span></a>
-        <a class="utility-link" href="queue.html"><span class="utility-icon" aria-hidden="true">◷</span><span>Email Queue</span></a>
-        <a class="utility-link" href="integrations.html"><span class="utility-icon" aria-hidden="true">⎋</span><span>Integrations</span></a>
-        
-        <a class="utility-link " id="manageEmailsLink" href="manage-emails.html" hidden>
-          <span class="utility-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m4 7 8 6 8-6"></path><path d="M17 15h4"></path><path d="M19 13v4"></path></svg></span>
-          <span>Manage Emails</span>
-        </a>
-        <a class="utility-link" href="settings.html">
-          <span class="utility-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21h-4v-.1A1.7 1.7 0 0 0 8 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 3.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1.1-.4H2v-4h.1A1.7 1.7 0 0 0 3.6 8a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 8 3.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V2h4v.1A1.7 1.7 0 0 0 15 3.6a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 8a1.7 1.7 0 0 0 .6 1 1.7 1.7 0 0 0 1.1.4H21v4h-.1a1.7 1.7 0 0 0-1.5 1.6Z"></path></svg></span>
-          <span>Settings</span>
-        </a>
-      </nav>
-    </aside>
-    <div class="account-page-main workflow-main" data-page="automations">
-      <div class="workflow-head"><div><h1>Automations</h1><p>Create automatic replies and triggered email workflows.</p></div><button id="refreshWorkflow" type="button" class="secondary">Refresh</button></div>
-      <p id="workflowStatus" class="workflow-status" role="status" aria-live="polite">Loading…</p>
-      <div id="workflowContent"></div>
-    </div>
-  </main>
-  <dialog id="workflowDialog"><div id="workflowDialogContent"></div></dialog>
-  <script type="module" src="account-pages.js?v=2026.12.28.4"></script>
-  <script type="module" src="workflow.js?v=2026.12.28.4"></script>
-  <script src="update-manager.js?v=2026.12.28.4" defer></script>
-</body></html>
+<body><p>This tool is now in <a href="https://admin.steadyhandsop.com/email-automations.html">Steady Hands Admin</a>.</p><a href="mail.html">Back to inbox</a></body>
+</html>

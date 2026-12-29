@@ -1,7 +1,4 @@
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2.57.4'
-const origin='https://email.steadyhandsop.com'
-const cors={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'authorization,apikey,content-type,x-client-info','Access-Control-Allow-Methods':'POST, OPTIONS'}
-const reply=(value:unknown,status=200)=>Response.json(value,{status,headers:cors})
 const text=(value:unknown,max=100000)=>String(value??'').trim().slice(0,max)
 const address=(v:unknown)=>text(v,320).toLowerCase()
 const validAddress=(v:string)=>/^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/.test(v)
@@ -11,12 +8,170 @@ const assert=(v:unknown,m:string)=>{if(!v)throw Error(m)}
 const result=(r:any)=>{if(r.error){console.error('Email control database error',r.error.code);throw Error('Database operation failed.')}return r.data}
 const uuid=(v:unknown)=>/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(String(v))
 const protectedKey=(req:Request,name:string)=>{const secret=Deno.env.get(name)||'';const supplied=req.headers.get('x-sh-event-secret')||'';return secret.length>=32&&supplied===secret}
+const origins=['https://email.steadyhandsop.com','https://admin.steadyhandsop.com']
+const restricted=(category:string)=>/^(authentication|marketing)$/i.test(category)
+const unresolved=(...parts:unknown[])=>parts.some(p=>/\{\{|\}\}/.test(String(p||'')))
+const languageOf=(v:unknown)=>v==='es'?'es':'en'
+const bounded=(value:unknown,max:number)=>{const s=String(value??'').trim();assert(s.length<=max,'Message or field is too long');return s}
+const recipientAddress=(v:unknown)=>{const email=bounded(v,320).toLowerCase();assert(validAddress(email)&&!/[\x00-\x1f\x7f"\\]/.test(email),'Invalid email address');return email}
+function checkButton(label:string,url:string,allowTemplate:boolean){
+ assert(Boolean(label)===Boolean(url),'Provide both a button label and URL')
+ if(!url||allowTemplate&&unresolved(url))return
+ let dest:URL
+ try{dest=new URL(url)}catch{throw Error('Enter a secure HTTPS button URL')}
+ assert(/^https:\/\//i.test(url)&&!dest.username&&!dest.password&&!/[\s"<>\\]/.test(url),'Enter a secure HTTPS button URL')
+}
+function messageFields(b:any,allowTemplate:boolean){
+ const subject=bounded(b.subject,500),body=bounded(b.body,100000),button_label=bounded(b.button_label,100),button_url=bounded(b.button_url,2048)
+ assert(subject&&body&&!/[\r\n]/.test(subject),'Enter a subject and message')
+ assert(allowTemplate||!unresolved(subject,body,button_label,button_url),'Replace unresolved template variables before sending')
+ checkButton(button_label,button_url,allowTemplate)
+ return {subject,body,button_label,button_url}
+}
+function pageFields(b:any){
+ const limit=Math.min(100,Math.max(1,Math.trunc(Number(b.limit)||100)))
+ const offset=Math.max(0,Math.trunc(Number(b.offset)||0))
+ // Match literal search terms, never interpolate PostgREST operators.
+ const query=text(b.query||b.search,100).replace(/[^\p{L}\p{N} .@+\-]/gu,' ').trim()
+ return {limit,offset,query}
+}
+function queueAttachments(input:unknown){
+ if(input==null)return []
+ if(!Array.isArray(input)||input.length>20)throw Error('Attach up to 20 files')
+ let total=0
+ return input.map(a=>{
+  const filename=bounded(a.filename,180),mimeType=text(a.mimeType,100)||'application/octet-stream'
+  const base64=String(a.base64||'').replace(/\s+/g,'')
+  const size=base64.length*3/4-(base64.endsWith('==')?2:base64.endsWith('=')?1:0)
+  total+=size
+  assert(total<=10*1024*1024,'Attachments exceed 10 MB')
+  assert(filename&&!/[\r\n"]/g.test(filename)&&/^[\w.+-]+\/[\w.+-]+$/.test(mimeType)&&base64.length%4===0&&/^[A-Za-z0-9+/]+={0,2}$/.test(base64),'Invalid attachment')
+  return {filename,mimeType,base64,size}
+ })
+}
+async function adminFunction(name:string,token:string,body:unknown){
+ const response=await fetch(Deno.env.get('SUPABASE_URL')+'/functions/v1/'+name,{method:'POST',headers:{
+   'Content-Type':'application/json','Authorization':'Bearer '+token,apikey:Deno.env.get('SUPABASE_ANON_KEY')!
+ },body:JSON.stringify(body)})
+ if(!response.ok&&name==='sh-email-manage-users'){
+  const error=await response.json().catch(()=>({}))
+  throw Error(text(error.error,180)||'Mailbox access request failed. Check the user and mailboxes and try again.')
+ }
+ if(!response.ok)throw Error(name==='sh-mail'?'IMAP connection failed. Check provisioning and server secrets.':'Recipient directory unavailable. Please refresh and try again.')
+ return await response.json()
+}
+async function subscriberAction(db:any,b:any,userId:string){
+ const table='sh_email_subscribers',allowed=['subscribed','unsubscribed','bounced']
+ if(b.action==='subscribers'){
+  const {query,limit,offset}=pageFields(b)
+  let q=db.from(table).select('email,name,status,source,created_at,updated_at,consented_at,unsubscribed_at',{count:'exact'}).order('email')
+  if(allowed.includes(b.status))q=q.eq('status',b.status)
+  if(query)q=q.or('email.ilike.*'+query+'*,name.ilike.*'+query+'*')
+  const r=await q.range(offset,offset+limit-1)
+  return {items:result(r),total:r.count}
+ }
+ if(b.action==='save_subscribers'){
+  assert(b.confirm_opt_in===true,'Confirm documented consent for these addresses')
+  assert(Array.isArray(b.items)&&b.items.length>0&&b.items.length<=500,'Import up to 500 subscribers at once')
+  const entries=new Map<string,any>()
+  for(const entry of b.items){
+   const email=recipientAddress(entry.email)
+   entries.set(email,{email,name:text(entry.name,200),source:text(entry.source||b.source,200)||'Manual consent',recorded_by:userId})
+  }
+  // An import must never silently restore an opt-out or bypass a bounce.
+  const rows=result(await db.from(table).upsert([...entries.values()],{onConflict:'email',ignoreDuplicates:true}).select('email'))
+  return {ok:true,added:rows.length,skipped:b.items.length-rows.length}
+ }
+ const email=recipientAddress(b.email),status=b.status,now=new Date().toISOString()
+ assert(allowed.includes(status),'Choose a subscriber status')
+ const value:any={status,recorded_by:userId,updated_at:now}
+ if(status==='subscribed'){
+  assert(b.confirm_opt_in===true,'Confirm renewed consent before resubscribing')
+  Object.assign(value,{consented_at:now,unsubscribed_at:null,unsubscribe_token:crypto.randomUUID(),source:text(b.source,200)||'Renewed consent'})
+ }else if(status==='unsubscribed')value.unsubscribed_at=now
+ result(await db.from(table).update(value).eq('email',email).select('email').single())
+ return {ok:true}
+}
+async function queueBatch(db:any,b:any,user:any,token:string,allowed:(email:string)=>boolean){
+ const mailbox_email=recipientAddress(b.mailbox_email),status=b.status||'review',test=b.test===true
+ const due_at=b.due_at?date(b.due_at):new Date().toISOString(),batch_id=b.batch_id
+ assert(allowed(mailbox_email),'Choose an active mailbox')
+ assert(['review','draft','queued'].includes(status),'Choose a delivery mode')
+ assert(uuid(batch_id),'Please reopen the composer and retry with a valid batch identifier')
+ assert(Array.isArray(b.recipients)&&b.recipients.length>0&&b.recipients.length<=500,'Choose 1–500 people')
+ const template=b.template_id?result(await db.from('sh_email_templates').select('*').eq('id',b.template_id).maybeSingle()):null
+ if(b.template_id)assert(template&&!template.archived,'Choose an active template')
+ assert(!/^authentication$/i.test(template?.category||''),'Authentication messages are sent only through the sign-in service')
+ const newsletter=!test&&(b.newsletter===true||/^marketing$/i.test(template?.category||'')||b.recipients.some((r:any)=>/^subscribers?$/.test(r.source)))
+ const language=languageOf(b.language||template?.language)
+ const attachments=queueAttachments(b.attachments)
+ const recipients=new Map<string,any>()
+ const linked:any[]=[]
+ for(const raw of b.recipients){
+  const email=recipientAddress(raw.email),source=text(raw.source,32)||'manual'
+  if(recipients.has(email))continue
+  if(['auth_user','crm','client','square_customer','square_record'].includes(source)){
+   assert(raw.id,'Missing directory identifier')
+   linked.push({source,id:raw.id,email})
+  }else assert(['manual','subscriber','subscribers'].includes(source)||(test&&source==='test'),'Unknown recipient source')
+  recipients.set(email,{...raw,email,source})
+ }
+ if(test)assert(recipients.size===1&&recipients.has(address(user.email)),'Test messages may only go to your signed-in address')
+ // Recheck all profile links under the requesting admin's session, including secondary addresses.
+ for(let start=0;start<linked.length;start+=100){
+  const group=linked.slice(start,start+100)
+  const {items}=await adminFunction('admin-client-directory',token,{action:'resolve-recipients',recipients:group})
+  assert(Array.isArray(items),'Unable to verify recipient addresses')
+  for(const r of group){
+   const match=items.find((entry:any)=>entry.source===r.source&&String(entry.id)===String(r.id)&&
+    [entry.email,...(entry.emails||[])].some((e:string)=>address(e)===r.email))
+   if(!match)recipients.delete(r.email)
+  }
+ }
+ const policy=result(await db.rpc('sh_email_recipient_policy',{p_emails:[...recipients.keys()]}))
+ const eligible=new Set(policy.filter((p:any)=>!p.blocked&&(!newsletter||p.subscribed)).map((p:any)=>p.email))
+ const jobs:any[]=[]
+ let bytes=0
+ const attachmentBytes=JSON.stringify(attachments).length
+ for(const r of recipients.values()){
+  if(!eligible.has(r.email))continue
+  const variables:Record<string,string>=Object.create(null)
+  for(const [key,val] of Object.entries({...b.variables,...r.variables})){
+   if(/^[a-zA-Z0-9_]{1,64}$/.test(key))variables[key]=bounded(val,2000)
+  }
+  variables.recipient_email=r.email;variables.email=r.email;variables.mailbox_email=mailbox_email
+  const fill=(key:string)=>String(r[key]??b[key]??template?.[key]??'').replace(/\{\{\s*(\w+)\s*\}\}/g,(match,k)=>variables[k]??match)
+  const message=messageFields({subject:fill('subject'),body:fill('body'),button_label:fill('button_label'),button_url:fill('button_url')},status!=='queued')
+  const row={...message,recipient:r.email,owner_id:user.id,mailbox_email,status,due_at,batch_id,newsletter,language,branded:true,
+   template_id:template?.id||null,dedupe_key:'batch:'+user.id+':'+batch_id+':'+r.email}
+  bytes+=attachmentBytes+new TextEncoder().encode(JSON.stringify(row)).length
+  assert(bytes<=25*1024*1024,'This selection exceeds 25 MB including each private copy. Select fewer people or smaller files.')
+  jobs.push({...row,attachments})
+ }
+ const inserted=jobs.length?result(await db.from('sh_email_jobs').upsert(jobs,{onConflict:'dedupe_key',ignoreDuplicates:true}).select('id')):[]
+ return {ok:true,queued:inserted.length,skipped:b.recipients.length-inserted.length,batch_id}
+}
+
 Deno.serve(async req=>{
+ const origin=req.headers.get('origin')||''
+ const cors={'Access-Control-Allow-Origin':origins.includes(origin)?origin:origins[0],
+  'Access-Control-Allow-Headers':'authorization,apikey,content-type,x-client-info',
+  'Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store','Vary':'Origin'}
+ const reply=(value:unknown,status=200)=>Response.json(value,{status,headers:cors})
+ if(origin&&!origins.includes(origin))return reply({error:'Origin not allowed'},403)
  if(req.method==='OPTIONS')return new Response('ok',{headers:cors})
  if(req.method!=='POST')return reply({error:'Method not allowed'},405)
  const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
  try{
  const b=await req.json(),action=text(b.action,80)
+ if(action==='unsubscribe'){
+  // Only an explicit POST with the unique current token can opt out. Never disclose subscriber details.
+  if(!uuid(b.token))return reply({error:'Invalid subscription link'},400)
+  const now=new Date().toISOString()
+  result(await db.from('sh_email_subscribers').update({status:'unsubscribed',unsubscribed_at:now,updated_at:now,recorded_by:null})
+   .eq('unsubscribe_token',b.token).eq('status','subscribed'))
+  return reply({ok:true})
+ }
  if(action==='event'){
   if(!protectedKey(req,'SH_EMAIL_EVENT_SECRET'))return reply({error:'Unauthorized'},401)
   const mailbox=address(b.mailbox_email),recipient=address(b.recipient),source=text(b.source,100),external_id=text(b.external_id,180),event_type=text(b.event_type,100)
@@ -27,29 +182,90 @@ Deno.serve(async req=>{
   return reply({ok:true})
  }
  const token=(req.headers.get('Authorization')||'').replace(/^Bearer\s+/i,'')
+ if(!token)return reply({error:'Not signed in'},401)
  const {data:{user},error}=await db.auth.getUser(token)
  if(error||!user)return reply({error:'Not signed in'},401)
  const access=result(await db.from('sh_email_mail_access').select('role,active').eq('user_id',user.id).maybeSingle())
  if(!access?.active)return reply({error:'No email access'},403)
- const isAdmin=access.role==='admin'
+ const team=access.role==='admin'?result(await db.from('team_permissions').select('active,role').eq('user_id',user.id).maybeSingle()):null
+ const isAdmin=team?.active===true&&team.role==='ADMIN'
+ if(!isAdmin&&(origin===origins[1]||!['state','queue_message','manage_job'].includes(action)))return reply({error:'Active email and team administrator access required'},403)
+ if(['subscribers','save_subscribers','subscriber_status'].includes(action))return reply(await subscriberAction(db,b,user.id))
  const all=result(await db.from('sh_email_mailboxes').select('email,display_name,provider,active,connection_status,checked_at').order('email'))
  const assigned=isAdmin?all:result(await db.from('sh_email_mailbox_permissions').select('mailbox_email').eq('user_id',user.id))
  const boxes=all.filter((m:any)=>m.active&&(isAdmin||assigned.some((a:any)=>a.mailbox_email===m.email)))
  const allowed=(m:string)=>boxes.some((x:any)=>x.email===m)
  const adminOnly=()=>assert(isAdmin,'Administrator access required')
+ if(action==='queue_batch')return reply(await queueBatch(db,b,user,token,allowed))
+ if(action==='mailbox_access'){
+  adminOnly()
+  const operation=b.operation
+  assert(['list','set_permissions','grant_access','create_user'].includes(operation),'Unknown access action')
+  const payload:any={action:operation}
+  if(operation!=='list'){
+   assert(Array.isArray(b.mailboxes),'Choose permitted mailboxes')
+   const mailboxes=[...new Set<string>(b.mailboxes.map(recipientAddress))]
+   assert((mailboxes.length||operation==='set_permissions')&&mailboxes.every(allowed),'Choose active company mailboxes')
+   payload.mailboxes=mailboxes
+   if(operation==='set_permissions'||operation==='grant_access'){
+    assert(uuid(b.user_id),'Choose a valid user')
+    payload.user_id=b.user_id
+   }else{
+    const email=recipientAddress(b.email)
+    assert(email.endsWith('@steadyhandsop.com'),'Use a company address')
+    assert(typeof b.password==='string'&&b.password.length>=8,'Temporary password must contain at least 8 characters')
+    Object.assign(payload,{email,display_name:bounded(b.display_name,120),password:b.password})
+   }
+  }
+  return reply(await adminFunction('sh-email-manage-users',token,payload))
+ }
+ if(action==='test_mailbox'){
+  const mailbox_email=address(b.mailbox_email||b.email)
+  assert(allowed(mailbox_email),'Choose an active mailbox')
+  const {data}=await adminFunction('sh-mail',token,{action:'connection_test',mailbox_email})
+  assert(data?.status==='imap_verified','Mailbox connection failed')
+  return reply({ok:true,status:data.status})
+ }
  if(action==='state'){
-  const jobsQ=db.from('sh_email_jobs').select('id,automation_id,owner_id,mailbox_email,recipient,cc,bcc,subject,body,status,due_at,created_at,updated_at,error,provider_id,auto_reply').order('created_at',{ascending:false}).limit(200)
-  const jobs=isAdmin?result(await jobsQ):boxes.length?result(await jobsQ.eq('owner_id',user.id).in('mailbox_email',boxes.map((x:any)=>x.email))):[]
-  const templates=result(await db.from('sh_email_templates').select('*').order('name')).filter((t:any)=>isAdmin||!t.archived)
-  const rules=isAdmin?result(await db.from('sh_email_automations').select('*').eq('archived',false).order('name')):[]
-  return reply({isAdmin,mailboxes: isAdmin?all:boxes,templates,rules,jobs})
+  const {offset,limit,query}=pageFields(b)
+  let jobsQ=db.from('sh_email_jobs').select('id,automation_id,owner_id,mailbox_email,recipient,cc,bcc,subject,body,status,due_at,created_at,updated_at,error,provider_id,auto_reply,button_label,button_url,newsletter,language,branded,batch_id,template_id',{count:'exact'}).order('created_at',{ascending:false}).order('id')
+  if(!isAdmin)jobsQ=jobsQ.eq('owner_id',user.id).in('mailbox_email',boxes.map((x:any)=>x.email)).eq('branded',false)
+  if(b.status==='scheduled'||b.status==='queued'){
+   const now=new Date().toISOString()
+   jobsQ=jobsQ.eq('status','queued')
+   jobsQ=b.status==='scheduled'?jobsQ.gt('due_at',now):jobsQ.lte('due_at',now)
+  }else if(['review','draft','sending','sent','failed','uncertain','cancelled'].includes(b.status))jobsQ=jobsQ.eq('status',b.status)
+  if(b.from)jobsQ=jobsQ.gte('created_at',date(b.from))
+  if(b.to)jobsQ=jobsQ.lte('created_at',date(b.to))
+  if(b.newsletter===true)jobsQ=jobsQ.eq('newsletter',true)
+  if(b.automated===true)jobsQ=jobsQ.not('automation_id','is',null)
+  if(uuid(b.automation_id))jobsQ=jobsQ.eq('automation_id',b.automation_id)
+  if(uuid(b.batch_id))jobsQ=jobsQ.eq('batch_id',b.batch_id)
+  if(b.mailbox_email)jobsQ=jobsQ.eq('mailbox_email',address(b.mailbox_email))
+  if(query)jobsQ=jobsQ.or('recipient.ilike.*'+query+'*,subject.ilike.*'+query+'*')
+  const [rows,t,r]=await Promise.all([
+   !isAdmin&&!boxes.length?{data:[],count:0}:offset?jobsQ.range(offset,offset+limit-1):jobsQ.limit(limit),
+   db.from('sh_email_templates').select('*').order('name'),
+   isAdmin?db.from('sh_email_automations').select('*').eq('archived',false).order('name'):{data:[]}
+  ])
+  const jobs=result(rows),templates=result(t).filter((entry:any)=>isAdmin||(!entry.archived&&!restricted(entry.category)))
+  return reply({isAdmin,mailboxes:isAdmin?all:boxes,templates,rules:result(r),jobs,total:rows.count??jobs.length})
  }
  if(action==='save_template'){
-  adminOnly();const value={name:text(b.name,120),category:text(b.category,80)||'General',subject:text(b.subject,500),body:text(b.body),updated_at:new Date().toISOString()}
-  assert(value.name&&value.subject&&value.body,'Name, subject and message are required')
-  if(b.id){assert(uuid(b.id),'Invalid template');result(await db.from('sh_email_templates').update(value).eq('id',b.id).select('id').single())}
-  else result(await db.from('sh_email_templates').insert({...value,created_by:user.id}))
-  return reply({ok:true})
+  adminOnly()
+  const preset_key=bounded(b.preset_key,100)||null
+  assert(!preset_key||/^[a-z0-9_-]+$/i.test(preset_key),'Invalid preset name')
+  const value={name:bounded(b.name,120),category:bounded(b.category,80)||'General',...messageFields(b,true),
+   language:languageOf(b.language),preset_key,updated_at:new Date().toISOString()}
+  assert(value.name,'Enter a template name')
+  let row
+  if(b.id){
+   assert(uuid(b.id),'Invalid template')
+   row=result(await db.from('sh_email_templates').update(value).eq('id',b.id).select('id').single())
+  }else if(preset_key){
+   row=result(await db.from('sh_email_templates').upsert({...value,created_by:user.id},{onConflict:'preset_key,language'}).select('id').single())
+  }else row=result(await db.from('sh_email_templates').insert({...value,created_by:user.id}).select('id').single())
+  return reply({ok:true,id:row.id})
  }
  if(action==='archive_template'){adminOnly();result(await db.from('sh_email_templates').update({archived:b.archived===true,updated_at:new Date().toISOString()}).eq('id',b.id).select('id').single());return reply({ok:true})}
  if(action==='save_rule'){
@@ -57,7 +273,7 @@ Deno.serve(async req=>{
   const mailbox_email=address(b.mailbox_email),trigger_type=text(b.trigger_type,30),delivery_mode=text(b.delivery_mode,30)
   assert(allowed(mailbox_email),'Choose an active mailbox')
   assert(['incoming','event','followup','scheduled','recurring'].includes(trigger_type)&&['auto','review','draft'].includes(delivery_mode),'Invalid trigger or delivery mode')
-  const template=result(await db.from('sh_email_templates').select('id,archived').eq('id',b.template_id).maybeSingle());assert(template&&!template.archived,'Choose an active template')
+  const template=result(await db.from('sh_email_templates').select('id,archived,category').eq('id',b.template_id).maybeSingle());assert(template&&!template.archived&&!restricted(template.category),'Choose an active non-marketing, non-authentication template')
   const timezone=text(b.timezone,80)||'America/Los_Angeles';new Intl.DateTimeFormat('en-US',{timeZone:timezone}).format()
   const integer=(v:unknown,min:number,max:number)=>{const n=Number(v);assert(Number.isInteger(n)&&n>=min&&n<=max,'Invalid number');return n}
   const recipient=address(b.recipient),event_type=text(b.event_type,100)
@@ -78,7 +294,7 @@ Deno.serve(async req=>{
  if(action==='toggle_rule'){
   adminOnly()
   const rule=result(await db.from('sh_email_automations').select('*').eq('id',b.id).single())
-  if(b.enabled){assert(!rule.archived&&allowed(rule.mailbox_email),'Mailbox is not active or rule is archived');assert(result(await db.from('sh_email_templates').select('id').eq('id',rule.template_id).eq('archived',false).maybeSingle()),'Template is archived')}
+  if(b.enabled){assert(!rule.archived&&allowed(rule.mailbox_email),'Mailbox is not active or rule is archived');const template=result(await db.from('sh_email_templates').select('id,category').eq('id',rule.template_id).eq('archived',false).maybeSingle());assert(template&&!restricted(template.category),'Template is archived or restricted')}
   result(await db.from('sh_email_automations').update({enabled:b.enabled===true,enabled_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',b.id).select('id').single())
   return reply({ok:true})
  }
@@ -108,16 +324,35 @@ Deno.serve(async req=>{
  }
  if(action==='manage_job'){
   const j=result(await db.from('sh_email_jobs').select('*').eq('id',b.id).maybeSingle())
-  assert(j&&(isAdmin||(allowed(j.mailbox_email)&&j.owner_id===user.id)),'Job not available')
+  assert(j&&(isAdmin||(!j.branded&&allowed(j.mailbox_email)&&j.owner_id===user.id)),'Job not available')
   assert(['queued','review','draft','failed'].includes(j.status),'Delivery has started or this job is closed')
   assert(!b.expected_updated_at||b.expected_updated_at===j.updated_at,'Message changed; refresh and review again')
   const op=text(b.operation,40);let update:any={updated_at:new Date().toISOString()}
   if(op==='cancel')update.status='cancelled'
-  else if(op==='approve'||op==='send_now'){assert(allowed(j.mailbox_email),'Mailbox is not active');assert(!/\{\{\s*\w+\s*\}\}/.test(j.subject+' '+j.body),'Replace unresolved template variables before approving');assert(j.status!=='failed','Create a new job after reviewing a confirmed failure');update.status='queued';if(op==='send_now')update.due_at=new Date().toISOString()}
-  else if(op==='edit'){
+  else if(op==='approve'||op==='send_now'){
+   assert(allowed(j.mailbox_email),'Mailbox is not active')
+   assert(!unresolved(j.subject,j.body,j.button_label,j.button_url),'Replace unresolved template variables before approving')
+   if(j.branded)messageFields(j,false)
+   assert(j.status!=='failed','Create a new job after reviewing a confirmed failure')
+   update.status='queued'
+   update.error=null
+   if(op==='send_now')update.due_at=new Date().toISOString()
+  }else if(op==='edit'){
    assert(j.status!=='failed','Create a new job to retry')
-   update.subject=text(b.subject,500);update.body=text(b.body);update.html='';update.due_at=date(b.due_at)
-   if(!j.auto_reply){const r=text(b.recipient,2000);assert(validList(r)&&r,'Invalid recipient');update.recipient=r}
+   if(j.branded){
+    Object.assign(update,messageFields({...j,...b},j.status!=='queued'))
+    if(b.recipient!=null&&!j.auto_reply){
+     const address=recipientAddress(b.recipient)
+     assert(!j.newsletter||j.recipient===address,'Create a new newsletter to change subscribers')
+     update.recipient=address
+    }
+    update.error=null
+   }else{
+    update.subject=text(b.subject,500);update.body=text(b.body)
+    if(!j.auto_reply){const r=text(b.recipient,2000);assert(validList(r)&&r,'Invalid recipient');update.recipient=r}
+   }
+   update.html=''
+   update.due_at=date(b.due_at??j.due_at)
   } else throw Error('Unknown operation')
   result(await db.from('sh_email_jobs').update(update).eq('id',j.id).eq('status',j.status).eq('updated_at',j.updated_at).select('id').single())
   return reply({ok:true})

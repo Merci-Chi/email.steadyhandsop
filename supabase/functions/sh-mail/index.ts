@@ -534,7 +534,7 @@ async function sendMail(
 
   attachmentValue: unknown = [],
   htmlBody = '',
-  tracking?: {messageId:string; autoReply?:boolean; inReplyTo?:string; beforeData:(mime:string)=>Promise<void>; accepted:()=>Promise<void>}
+  tracking?: {messageId:string; branded?:boolean; autoReply?:boolean; inReplyTo?:string; beforeData:(mime:string)=>Promise<void>; accepted:()=>Promise<void>}
 
 ) {
 
@@ -669,7 +669,7 @@ async function sendMail(
 
     headers.push(
 
-      `Subject: ${cleanHeader(subject)}`,
+      `Subject: ${tracking?.branded?subjectHeader(subject):cleanHeader(subject)}`,
 
       `Date: ${new Date().toUTCString()}`,
 
@@ -688,13 +688,14 @@ async function sendMail(
     const cleanBody=String(body||'').replace(/\r?\n/g,'\r\n')
     const html=String(htmlBody||'').slice(0,100000)
     const altBoundary=`----=_SH_EMAIL_ALT_${crypto.randomUUID().replace(/-/g,'')}`
+    const mimePart=(value:string)=>tracking?.branded?['Content-Transfer-Encoding: base64','',wrapBase64(b64Utf8(value))]:['Content-Transfer-Encoding: 8bit','',value]
     const altParts=html?[
       `--${altBoundary}`,
       'Content-Type: text/plain; charset=UTF-8',
-      'Content-Transfer-Encoding: 8bit','',''+cleanBody,
+      ...mimePart(cleanBody),
       `--${altBoundary}`,
       'Content-Type: text/html; charset=UTF-8',
-      'Content-Transfer-Encoding: 8bit','',html.replace(/\r?\n/g,'\r\n'),
+      ...mimePart(html.replace(/\r?\n/g,'\r\n')),
       `--${altBoundary}--`
     ]:[]
     if(attachments.length){
@@ -2381,7 +2382,7 @@ async function trackedSend(admin:AdminClient,userId:string,mailbox:string,body:a
   const result=()=>({ok:phase==='accepted',status:phase,attemptId,messageId,acceptedAt,sentCached,sentSaved,errorCode:failure?.code||null,smtpStatus:failure?.smtpStatus||null,errorRef:failure?attemptId:null})
   try{
     const sent=await sendMail(mailbox,payload.to,payload.cc,payload.bcc,payload.subject,payload.body,Array.isArray(body.attachments)?body.attachments:[],payload.html,{
-      messageId,autoReply:body.auto_reply===true,inReplyTo:String(body.in_reply_to||''),
+      messageId,branded:body.branded===true,autoReply:body.auto_reply===true,inReplyTo:String(body.in_reply_to||''),
       beforeData:async(mime)=>{await update({status:'transmitting',raw_mime:mime});phase='transmitting'},
       accepted:async()=>{
         phase='accepted';acceptedAt=new Date().toISOString()
@@ -2603,20 +2604,71 @@ function automatedHeader(h:Record<string,string>){
  return (!!h['auto-submitted']&&!/^no$/i.test(h['auto-submitted'].trim()))||!!h['list-id']||!!h['list-unsubscribe']||/bulk|list|junk/i.test(h.precedence||'')||h['return-path']==='<>'||!!h['x-auto-response-suppress']
 }
 function simpleAddress(v:string){return /^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/.test(v)}
+const isUnresolved=(...parts:unknown[])=>parts.some(x=>/\{\{|\}\}/.test(String(x||'')))
+function safeButtonURL(value:string){
+ try{
+  const url=new URL(value)
+  return /^https:\/\//i.test(value)&&!url.username&&!url.password&&!/[\s"<>\\]/.test(value)
+ }catch{return false}
+}
+function escapeMail(value:string){return String(value||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
+function renderMailBody(value:string,autoReply:boolean){
+ // Escape untrusted contact and message content. Only parse the inline styles offered by the admin editor.
+ const style=(s:string)=>escapeMail(s).replace(/\*\*([^*\n]{1,2048})\*\*/g,'<strong>$1</strong>').replace(/\*([^*\n]{1,2048})\*/g,'<em>$1</em>').replace(/\r?\n/g,'<br>\n')
+ if(autoReply)return escapeMail(value).replace(/\r?\n/g,'<br>\n')
+ const links=/\[([^\]\n]{1,200})\]\((https:\/\/[^\s)<>]{1,2048})\)/gi
+ let html='',at=0
+ for(const m of value.matchAll(links)){
+  if(!safeButtonURL(m[2]))continue
+  html+=style(value.slice(at,m.index))+'<a style="color:#155bad" href="'+escapeMail(m[2])+'">'+escapeMail(m[1])+'</a>'
+  at=m.index!+m[0].length
+ }
+ return html+style(value.slice(at))
+}
+function brandedMessage(j:any,unsubscribeToken?:string){
+ if(!simpleAddress(j.recipient)||j.cc||j.bcc||!j.subject||!j.body||/[\r\n]/.test(j.subject))throw Error('Invalid private message')
+ if(Boolean(j.button_label)!==Boolean(j.button_url)||j.button_url&&!safeButtonURL(j.button_url))throw Error('Invalid button URL')
+ const es=j.language==='es'
+ let body=String(j.body),footer='',button=''
+ if(j.button_url){
+  body+='\n\n'+j.button_label+' — '+j.button_url
+  button='<p style="margin:30px 0 4px;text-align:center"><a style="display:inline-block;background:#1861c5;color:white;font-weight:bold;text-decoration:none;padding:13px 24px;border-radius:8px" href="'+escapeMail(j.button_url)+'">'+escapeMail(j.button_label)+'</a></p>'
+ }
+ if(j.newsletter){
+  if(!unsubscribeToken||!uuidPattern.test(unsubscribeToken))throw Error('Missing subscription')
+  // Fragments never reach server request logs. Mail scanning GETs cannot unsubscribe recipients.
+  const link='https://email.steadyhandsop.com/unsubscribe.html'+(es?'?lang=es':'')+'#'+unsubscribeToken
+  const label=es?'Cancelar suscripción':'Unsubscribe'
+  body+='\n\n'+label+' — '+link
+  footer='<p style="margin:28px 0 0;color:#49627c;font-size:13px"><a href="'+link+'" style="color:#355b87">'+label+'</a></p>'
+ }
+ const html='<!DOCTYPE html><html lang="'+(es?'es':'en')+'"><body style="margin:0;background:#f1f5fa;font:16px/1.6 Arial,sans-serif;color:#182d46;padding:24px 12px">'+
+  '<div style="max-width:580px;margin:auto;background:#fff;border:1px solid #d8e3f0;border-radius:14px;overflow:hidden">'+
+  '<div style="padding:24px;text-align:center;color:#102b4a;border-bottom:1px solid #d8e3f0"><strong style="font:700 23px Georgia,serif;letter-spacing:1px">STEADY HANDS</strong><br><span style="font:700 10px Arial,sans-serif;letter-spacing:5px">OPERATIONS</span></div>'+
+  '<div style="padding:30px"><h1 style="margin:0 0 22px;text-align:center;font:700 28px/1.15 Georgia,serif;color:#102b4a">'+escapeMail(j.subject)+'</h1>'+
+  renderMailBody(j.body,!!j.auto_reply)+button+footer+'</div></div></body></html>'
+ if(html.length>100000)throw Error('Rendered message exceeds the HTML limit')
+ return {body,html}
+}
+async function activeTeamAdmin(db:AdminClient,userId:string){
+ const role=dbValue(await db.from('team_permissions').select('role,active').eq('user_id',userId).maybeSingle())
+ return role?.active===true&&role.role==='ADMIN'
+}
 async function addRuleJob(db:AdminClient,r:any,key:string,recipient:string,vars:any,extra:any={}){
  if(!simpleAddress(recipient))return false
- const template=dbValue(await db.from('sh_email_templates').select('subject,body,archived').eq('id',r.template_id).maybeSingle())
- if(!template||template.archived)return false
+ const template=dbValue(await db.from('sh_email_templates').select('subject,body,archived,language,category,button_label,button_url').eq('id',r.template_id).maybeSingle())
+ if(!template||template.archived||/^(authentication|marketing)$/i.test(template.category))return false
  const access=dbValue(await db.from('sh_email_mail_access').select('active,role').eq('user_id',r.created_by).maybeSingle())
- if(!access?.active||access.role!=='admin')return false
+ if(!access?.active||access.role!=='admin'||!await activeTeamAdmin(db,r.created_by))return false
  const mailbox=dbValue(await db.from('sh_email_mailboxes').select('active').eq('email',r.mailbox_email).maybeSingle())
  if(!mailbox?.active)return false
- const values={...vars,recipient_email:recipient,mailbox_email:r.mailbox_email}
- const subject=fillTemplate(template.subject,values),body=fillTemplate(template.body,values)
+ const values={...vars,email:recipient,recipient_email:recipient,mailbox_email:r.mailbox_email}
+ const subject=fillTemplate(template.subject,values).replace(/[\r\n]+/g,' ').slice(0,500),body=fillTemplate(template.body,values)
+ const button_label=fillTemplate(template.button_label||'',values),button_url=fillTemplate(template.button_url||'',values)
  // Unknown variables are never mailed as literal placeholders.
- const missing=/\{\{\s*\w+\s*\}\}/.test(subject+' '+body)
+ const missing=isUnresolved(subject,body,button_label,button_url)||(button_url&&!safeButtonURL(button_url))
  const status=r.delivery_mode==='draft'?'draft':r.delivery_mode==='review'||missing?'review':'queued'
- const job={automation_id:r.id,owner_id:r.created_by,mailbox_email:r.mailbox_email,recipient,subject,body,status,
+ const job={automation_id:r.id,template_id:r.template_id,branded:true,language:template.language,button_label,button_url,owner_id:r.created_by,mailbox_email:r.mailbox_email,recipient,subject,body,status,
   due_at:new Date(Date.now()+r.delay_minutes*60000).toISOString(),dedupe_key:r.id+':'+key,
   error:missing?'Template contains unresolved variables. Review before sending.':null,...extra}
  const ins=await db.from('sh_email_jobs').upsert(job,{onConflict:'dedupe_key',ignoreDuplicates:true}).select('id')
@@ -2677,6 +2729,7 @@ async function processJob(db:AdminClient){
  if(!rows.length)return false
  const j=rows[0]
  let status='failed',error:string|null='Mailbox or permission no longer active',provider_id:string|null=null
+ let started=false
  try{
   const access=dbValue(await db.from('sh_email_mail_access').select('active,role').eq('user_id',j.owner_id).maybeSingle())
   const box=dbValue(await db.from('sh_email_mailboxes').select('active').eq('email',j.mailbox_email).maybeSingle())
@@ -2684,14 +2737,30 @@ async function processJob(db:AdminClient){
   const rule=j.automation_id?dbValue(await db.from('sh_email_automations').select('enabled').eq('id',j.automation_id).maybeSingle()):null
   if(j.automation_id&&!rule?.enabled){status='cancelled';error='Automation disabled before delivery'}
   else if(access?.active&&box?.active&&perm){
-   if(/\{\{\s*\w+\s*\}\}/.test(j.subject+' '+j.body)){status='failed';error='Unresolved template variables'}
+   if(isUnresolved(j.subject,j.body,j.button_label,j.button_url)){status='failed';error='Unresolved template variables'}
    else{
-    const receipt=await trackedSend(db,j.owner_id,j.mailbox_email,{attempt_id:j.id,to:j.recipient,cc:j.cc,bcc:j.bcc,subject:j.subject,body:j.body,html:j.html,attachments:j.attachments,auto_reply:j.auto_reply,in_reply_to:j.in_reply_to})
-    status=receipt.status==='accepted'?'sent':['rejected','failed_before_data'].includes(receipt.status)?'failed':'uncertain'
-    provider_id=receipt.messageId||null;error=status==='sent'?null:receipt.errorCode||'Provider did not confirm delivery. Check Sent before retrying.'
+    let content={body:j.body,html:j.html},deliver=true
+    if(j.branded||j.newsletter){
+     // Recheck admin privileges, bounces, directory exclusions and live opt-in at delivery time.
+     const [policy]=dbValue<any[]>(await db.rpc('sh_email_recipient_policy',{p_emails:[String(j.recipient).trim().toLowerCase()]}))
+     if(access.role!=='admin'||!await activeTeamAdmin(db,j.owner_id)){
+      status='cancelled';error='Administrator access no longer active';deliver=false
+     }else if(!policy||policy.blocked||j.newsletter&&!policy.subscribed){
+      status='cancelled';error='Recipient suppressed or consent no longer active';deliver=false
+     }else{
+      try{content=brandedMessage(j,policy.unsubscribe_token)}
+      catch{status='failed';error='Review the message length, recipient, subject and button link before sending again.';deliver=false}
+     }
+    }
+    if(deliver){
+     started=true
+     const receipt=await trackedSend(db,j.owner_id,j.mailbox_email,{attempt_id:j.id,to:j.recipient,cc:j.cc,bcc:j.bcc,subject:j.subject,...content,attachments:j.attachments,auto_reply:j.auto_reply,in_reply_to:j.in_reply_to,branded:j.branded})
+     status=receipt.status==='accepted'?'sent':['rejected','failed_before_data'].includes(receipt.status)?'failed':'uncertain'
+     provider_id=receipt.messageId||null;error=status==='sent'?null:receipt.errorCode||'Provider did not confirm delivery. Check Sent before retrying.'
+    }
    }
   }
- }catch(e){status='uncertain';error='Worker interrupted — verify provider Sent before resending.';console.error('SH worker delivery error',j.id)}
+ }catch(e){status=started?'uncertain':'failed';error=started?'Worker interrupted — verify provider Sent before resending.':'Could not verify delivery permissions. No message was sent.';console.error('SH worker delivery error',j.id)}
  dbValue(await db.from('sh_email_jobs').update({status,error,provider_id,lease_until:null,updated_at:new Date().toISOString()}).eq('id',j.id).eq('status','sending'))
  dbValue(await db.from('sh_email_delivery_logs').insert({job_id:j.id,status,detail:error}))
  return true

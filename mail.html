@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><script>if(location.hostname==="email.steadyhandsop.com"&&location.protocol!=="https:"){document.documentElement.style.visibility="hidden";location.replace("https://email.steadyhandsop.com"+location.pathname+location.search+location.hash)}</script>
   <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <meta name="sh-email-app-version" content="2026.12.28.4">
+  <meta name="sh-email-app-version" content="2026.12.29.1">
   <meta name="theme-color" content="#102a56">
   <title>Steady Hands LLC Mailbox</title>
   <link rel="icon" type="image/png" sizes="16x16" href="/favicons/favicon-16x16.png?v=20261228-email-1">
@@ -12,12 +12,12 @@
   <link rel="shortcut icon" type="image/x-icon" href="/favicons/favicon.ico?v=20261228-email-1">
   <link rel="apple-touch-icon" sizes="180x180" href="/favicons/apple-touch-icon.png?v=20261228-email-1">
   <link rel="manifest" href="/manifest.json?v=20261228-email-1">
-  <link rel="stylesheet" href="styles.css?v=2026.12.28.4">
-  <link rel="stylesheet" href="mail-reader.css?v=2026.12.28.4">
-  <link rel="stylesheet" href="mobile.css?v=2026.12.28.4">
-  <link rel="stylesheet" href="viewport-lock.css?v=2026.12.28.4">
-  <script src="viewport-lock.js?v=2026.12.28.4" defer></script>
-  <script src="sidebar-state.js?v=2026.12.28.4" defer></script>
+  <link rel="stylesheet" href="styles.css?v=2026.12.29.1">
+  <link rel="stylesheet" href="mail-reader.css?v=2026.12.29.1">
+  <link rel="stylesheet" href="mobile.css?v=2026.12.29.1">
+  <link rel="stylesheet" href="viewport-lock.css?v=2026.12.29.1">
+  <script src="viewport-lock.js?v=2026.12.29.1" defer></script>
+  <script src="sidebar-state.js?v=2026.12.29.1" defer></script>
 </head>
 <body class="mail-page">
   <header class="topbar">
@@ -130,12 +130,8 @@
       </div>
 
       <nav class="utility-nav" aria-label="Account navigation">
-        <a class="utility-link" href="automations.html"><span class="utility-icon" aria-hidden="true">↻</span><span>Automations</span></a>
-        <a class="utility-link" href="templates.html"><span class="utility-icon" aria-hidden="true">▤</span><span>Templates</span></a>
-        <a class="utility-link" href="queue.html"><span class="utility-icon" aria-hidden="true">◷</span><span>Email Queue</span></a>
-        <a class="utility-link" href="integrations.html"><span class="utility-icon" aria-hidden="true">⎋</span><span>Integrations</span></a>
         
-        <a class="utility-link" id="manageEmailsLink" href="manage-emails.html" hidden>
+        <a class="utility-link" id="manageEmailsLink" href="https://admin.steadyhandsop.com/email-center.html" target="_blank" rel="noopener" hidden>
           <span class="utility-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="5" width="18" height="14" rx="2"></rect>
@@ -144,7 +140,7 @@
               <path d="M19 13v4"></path>
             </svg>
           </span>
-          <span>Manage Emails</span>
+          <span>Admin Email Center</span>
         </a>
         <a class="utility-link" href="settings.html">
           <span class="utility-icon" aria-hidden="true">
@@ -349,8 +345,9 @@
     </div>
   </div>
 
-  <script type="module" src="mail.js?v=2026.12.28.4"></script>
-  <script src="update-manager.js?v=2026.12.28.4" defer></script>
+  <script src="bulk-selection.js?v=2026.12.29.1"></script>
+  <script type="module" src="mail.js?v=2026.12.29.1"></script>
+  <script src="update-manager.js?v=2026.12.29.1" defer></script>
 </body>
 </html>
 
