@@ -97,6 +97,27 @@ function logMailProblem(ref:string,action:string,error:unknown,mailbox?:string){
   return problem
 }
 
+// Store the exact support-code correlation without exposing message content.
+// Failure to write diagnostics must never change a successful mail delivery.
+const supportActions=new Set(['mail_request','mailboxes','all_inboxes','all_counts','recover_sent','connection_test','list','counts','get','get_attachment','mark_read','mark_unread','star','unstar','archive','move','delete','sync_draft','sync_sent','send_status','send','worker'])
+const supportStages=new Set(['greeting','authenticate','sender','recipient','message','data','connect','transmit','quit'])
+async function recordSupportTicket(admin:AdminClient,ref:string,action:string,problem:MailFailure,userId:string|null,mailbox:string){
+  if(!uuidPattern.test(ref))return
+  try{
+    const code=Object.hasOwn(mailProblemMessages,problem.code)?problem.code:problem.code==='delivery_unknown'?'delivery_unknown':'mail_unknown'
+    const priority=['mailbox_auth','mailbox_setup','backup_unavailable','delivery_unknown'].includes(code)?'high':
+      ['message_missing','invalid_recipient','invalid_request','attachment_missing'].includes(code)?'low':'normal'
+    const {error}=await admin.from('sh_email_support_tickets').upsert({
+      reference:ref,support_code:ref.slice(0,8).toUpperCase(),source:'server',
+      error_code:code,operation:supportActions.has(action)?action:'mail_request',
+      reporter_user_id:userId,mailbox_email:mailbox||null,
+      smtp_status:problem.smtpStatus!==null&&problem.smtpStatus>=400&&problem.smtpStatus<=599?problem.smtpStatus:null,
+      stage:problem.stage&&supportStages.has(problem.stage)?problem.stage:null,priority
+    },{onConflict:'reference',ignoreDuplicates:true}).abortSignal(AbortSignal.timeout(3000))
+    if(error)console.error('Support ticket write failed',ref)
+  }catch{console.error('Support ticket write failed',ref)}
+}
+
 function normalizeMailbox(value: unknown) {
 
   const email = String(value || '').trim().toLowerCase()
@@ -2288,6 +2309,7 @@ async function trackedSend(admin:AdminClient,userId:string,mailbox:string,body:a
       phase=error instanceof SmtpRejected?'rejected':phase==='transmitting'?'delivery_unknown':'failed_before_data'
       failure=logMailProblem(attemptId,'send:'+phase,error,mailbox)
       try{await update({status:phase,failure_code:failure.code,failure_smtp_status:failure.smtpStatus})}catch{console.error('Send receipt update failed',attemptId)}
+      await recordSupportTicket(admin,attemptId,'send',failure,userId,mailbox)
     }
     // If SMTP already returned 250, never report an SMTP failure.
     return result()
@@ -2641,6 +2663,7 @@ Deno.serve(async req => {
   }
   const errorRef=crypto.randomUUID()
   let action='mail_request',requestMailbox=''
+  let supportAdmin:AdminClient|null=null,supportUser:string|null=null,supportMailbox=''
   try {
 
     const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
@@ -2700,6 +2723,8 @@ Deno.serve(async req => {
     }
 
 
+
+    supportAdmin=admin;supportUser=user.id
 
     const isAdmin = activeRows.some(
 
@@ -2885,6 +2910,7 @@ Deno.serve(async req => {
 
 
 
+    supportMailbox=mailbox
     const folder = String(body.folder || 'Inbox')
 
     const uid = String(body.uid || '')
@@ -3068,7 +3094,9 @@ Deno.serve(async req => {
         const attemptId=String(body.attempt_id||'')
         const draftId=String(body.draft_id||'')
         if(!uuidPattern.test(attemptId)||(draftId&&!uuidPattern.test(draftId)))return json({error:'Invalid send receipt identifier.'},400)
-        return json({data:publicSendReceipt(await getSendReceipt(admin,user.id,mailbox,attemptId,draftId||undefined))})
+        const receipt=publicSendReceipt(await getSendReceipt(admin,user.id,mailbox,attemptId,draftId||undefined))
+        if(receipt.status==='delivery_unknown')await recordSupportTicket(admin,attemptId,'send_status',new MailFailure(receipt.errorCode||'delivery_unknown',receipt.smtpStatus||null),user.id,mailbox)
+        return json({data:receipt})
       }
       case 'send': {
         const receipt=await trackedSend(admin,user.id,mailbox,body)
@@ -3085,6 +3113,7 @@ Deno.serve(async req => {
 
   } catch (error) {
     const problem=logMailProblem(errorRef,action,error,requestMailbox)
+    if(supportAdmin&&supportUser)await recordSupportTicket(supportAdmin,errorRef,action,problem,supportUser,supportMailbox)
     const status=problem.code==='mail_timeout'?504:
       ['mail_connection','mail_busy','backup_unavailable'].includes(problem.code)?503:
       ['invalid_request','invalid_recipient','attachment_too_large'].includes(problem.code)?400:
