@@ -11,6 +11,7 @@ const protectedKey=(req:Request,name:string)=>{const secret=Deno.env.get(name)||
 const origins=['https://email.steadyhandsop.com','https://admin.steadyhandsop.com']
 const restricted=(category:string)=>/^(authentication|marketing)$/i.test(category)
 const unresolved=(...parts:unknown[])=>parts.some(p=>/\{\{|\}\}/.test(String(p||'')))
+const emojiValue=(v:unknown)=>text(v,64).toLowerCase()==='none'?'':text(v,64)
 const languageOf=(v:unknown)=>v==='es'?'es':'en'
 const bounded=(value:unknown,max:number)=>{const s=String(value??'').trim();assert(s.length<=max,'Message or field is too long');return s}
 const recipientAddress=(v:unknown)=>{const email=bounded(v,320).toLowerCase();assert(validAddress(email)&&!/[\x00-\x1f\x7f"\\]/.test(email),'Invalid email address');return email}
@@ -26,9 +27,23 @@ function fieldDefaults(b:any){
  if(b&&typeof b==='object'&&!Array.isArray(b)){
   const entries=Object.entries(b)
   assert(entries.length<=100,'Too many customizable fields')
-  for(const [k,v] of entries)if(/^[a-zA-Z0-9_]{1,64}$/.test(k)&&!['email','recipient_email','mailbox_email','__proto__','constructor','prototype'].includes(k))output[k]=bounded(v,2000)
+  for(const [k,v] of entries)if(/^[a-zA-Z0-9_]{1,64}$/.test(k)&&!['email','recipient_email','mailbox_email','__proto__','constructor','prototype'].includes(k))output[k]=k==='emoji'?emojiValue(v):bounded(v,2000)
  }
  return output
+}
+function libraryPreferences(v:any){
+ assert(v&&typeof v==='object'&&!Array.isArray(v)&&JSON.stringify(v).length<=60000,'Invalid template preferences')
+ const family=(k:string)=>/^(preset|custom):[a-zA-Z0-9_-]{1,100}$/.test(k)
+ const list=(a:any,max:number,valid:(x:string)=>boolean)=>Array.isArray(a)?[...new Set<string>(a.filter((x:any)=>typeof x==='string'&&valid(x)))].slice(0,max):[]
+ const folders=list(v.folders,100,x=>x.length>0&&x.length<=65)
+ const placements:Record<string,string>=Object.create(null),tags:Record<string,string[]>=Object.create(null)
+ for(const [k,x] of Object.entries(v.placements||{}).slice(0,600))if(family(k)&&typeof x==='string'&&x.length<=65)placements[k]=x
+ for(const [k,x] of Object.entries(v.tags||{}).slice(0,600))if(family(k))tags[k]=list(x,8,t=>t.length>0&&t.length<=32)
+ return {favorites:list(v.favorites,600,family),recent:list(v.recent,30,family),folders,placements,tags,order:list(v.order,600,family)}
+}
+async function readLibraryPreferences(db:any,user_id:string){
+ const row=result(await db.from('sh_email_library_preferences').select('preferences,revision').eq('user_id',user_id).maybeSingle())
+ return {preferences:row?.preferences||{},revision:Number(row?.revision||0)}
 }
 function messageFields(b:any,allowTemplate:boolean){
  const subject=bounded(b.subject,500),body=bounded(b.body,100000),button_label=bounded(b.button_label,100),button_url=bounded(b.button_url,2048)
@@ -152,7 +167,7 @@ async function queueBatch(db:any,b:any,user:any,token:string,allowed:(email:stri
   for(const k of ['first_name','full_name','name','recipient_name','client_name','customer_name','contact_name'])if(!variables[k]||variables[k].includes('@'))variables[k]=(!variables.full_name?.includes('@')?(k==='first_name'?variables.full_name?.split(/\s+/)[0]:variables.full_name):'')|| (language==='es'?'amigo/a':'there')
   variables.greeting=variables.greeting||(language==='es'?'Hola':'Hi')
   variables.recipient_email=r.email;variables.email=r.email;variables.mailbox_email=mailbox_email
-  const fill=(key:string)=>String(r[key]??b[key]??template?.[key]??'').replace(/\{\{\s*(\w+)\s*\}\}/g,(match,k)=>variables[k]?.trim()?variables[k]:match)
+  const fill=(key:string)=>String(r[key]??b[key]??template?.[key]??'').replace(/\{\{\s*(\w+)\s*\}\}/g,(match,k)=>k==='emoji'?emojiValue(variables[k]):variables[k]?.trim()?variables[k]:match)
   const message=messageFields({subject:fill('subject'),body:fill('body'),button_label:fill('button_label'),button_url:fill('button_url'),footer:(r.footer??b.footer??template?.footer)==null?null:fill('footer')},status!=='queued')
   const row={...message,recipient:r.email,owner_id:user.id,mailbox_email,status,due_at,batch_id,newsletter,language,branded:true,
    template_id:template?.id||null,dedupe_key:'batch:'+user.id+':'+batch_id+':'+r.email}
@@ -208,6 +223,20 @@ Deno.serve(async req=>{
  const boxes=all.filter((m:any)=>m.active&&(isAdmin||assigned.some((a:any)=>a.mailbox_email===m.email)))
  const allowed=(m:string)=>boxes.some((x:any)=>x.email===m)
  const adminOnly=()=>assert(isAdmin,'Administrator access required')
+ if(action==='library_preferences'){
+  adminOnly()
+  return reply(await readLibraryPreferences(db,user.id))
+ }
+ if(action==='save_library_preferences'){
+  adminOnly()
+  const preferences=libraryPreferences(b.preferences),expected=Number(b.revision)
+  assert(Number.isSafeInteger(expected)&&expected>=0,'Invalid preference revision')
+  const values={preferences,revision:expected+1,updated_at:new Date().toISOString()}
+  const saved=expected===0?await db.from('sh_email_library_preferences').insert({...values,user_id:user.id}).select('preferences,revision').maybeSingle():await db.from('sh_email_library_preferences').update(values).eq('user_id',user.id).eq('revision',expected).select('preferences,revision').maybeSingle()
+  if(saved.error?.code==='23505'||!saved.error&&!saved.data)return reply({conflict:true,...await readLibraryPreferences(db,user.id)})
+  const row=result(saved)
+  return reply({preferences:row.preferences,revision:Number(row.revision)})
+ }
  if(action==='queue_batch')return reply(await queueBatch(db,b,user,token,allowed))
  if(action==='mailbox_access'){
   adminOnly()

@@ -15,7 +15,7 @@ const tables={
  sh_email_mailboxes:[{email:mailbox,active:true}],
  sh_email_mailbox_permissions:[{mailbox_email:mailbox,user_id:'staff'}],
  sh_email_subscribers:[{email:optedIn,status:'subscribed',unsubscribe_token:token},{email:'bounce@example.org',status:'bounced'}],
- sh_email_jobs:[],sh_email_templates:[],sh_email_automations:[],sh_email_delivery_logs:[],sh_email_automation_runs:[]
+ sh_email_library_preferences:[],sh_email_jobs:[],sh_email_templates:[],sh_email_automations:[],sh_email_delivery_logs:[],sh_email_automation_runs:[]
 }
 const auth={getUser:async id=>({data:{user:id?{id,email:owner}:null},error:null})}
 const db={auth,from(table){
@@ -36,6 +36,7 @@ const db={auth,from(table){
     if(mode==='insert'||mode==='upsert'){
      items=[]
      for(const v of Array.isArray(value)?value:[value]){
+      if(table==='sh_email_library_preferences'&&mode==='insert'&&rows.some(row=>row.user_id===v.user_id)){resolve({error:{code:'23505'},data:null});return}
       const found=conflicts&&rows.find(row=>conflicts.every(k=>v[k]===row[k]))
       if(found){if(!ignore)items.push(Object.assign(found,v));continue}
       const row={id:crypto.randomUUID(),updated_at:new Date().toISOString(),archived:false,...v}
@@ -296,4 +297,38 @@ test('Alert counts are admin-only, count only review and failed jobs and partiti
  const automated=await invoke('state',{status:'attention',automated:true});assert.equal(automated.data.total,1);
  const newsletter=await invoke('state',{status:'attention',newsletter:true});assert.equal(newsletter.data.total,1);
  }finally{tables.sh_email_jobs.splice(0,tables.sh_email_jobs.length,...original)}
+});
+
+test('Library organization is private to the active admin and has revision conflict detection',async()=>{
+ const prefs={favorites:['preset:google-review'],folders:['My check-ins'],placements:{'preset:google-review':'My check-ins'},tags:{'preset:google-review':['reviews']},recent:[],order:[]};
+ const initial=await invoke('library_preferences',{},'admin',adminOrigin);
+ assert.equal(initial.status,200);assert.equal(initial.data.revision,0);
+ const saved=await invoke('save_library_preferences',{preferences:prefs,revision:0,user_id:'staff'},'admin',adminOrigin);
+ assert.equal(saved.status,200);assert.equal(saved.data.revision,1);
+ assert.equal(tables.sh_email_library_preferences[0].user_id,'admin');
+ const stale=await invoke('save_library_preferences',{preferences:{...prefs,favorites:[]},revision:0},'admin',adminOrigin);
+ assert.equal(stale.data.conflict,true);
+ assert.equal((await invoke('library_preferences',{},'staff',emailOrigin)).status,403);
+ assert.equal((await invoke('library_preferences',{},'former',adminOrigin)).status,403);
+ const next=await invoke('save_library_preferences',{preferences:{...prefs,favorites:[]},revision:1},'admin',adminOrigin);
+ assert.equal(next.data.revision,2);
+});
+test('Google review worker renders an inline QR only for the exact review URL',()=>{
+ const j={recipient:'customer@example.org',subject:'Thank you!',body:'We appreciate your honest feedback 😁',button_label:'Leave a Google review',button_url:'https://g.page/r/CYNTfdjhAocZEBM/review',language:'en'};
+ const output=brandedMessage(j);
+ assert.match(output.html,/cid:steadyhands-google-review@steadyhandsop.com/);
+ assert.ok(output.body.includes(j.button_url));
+ assert.ok(!output.html.includes('Unsubscribe'));
+ assert.ok(!brandedMessage({...j,button_url:'https://example.com'}).html.includes('cid:steadyhands-google-review@'));
+ assert.match(mail,/multipart\/related/);
+ assert.match(mail,/Content-ID: <steadyhands-google-review@steadyhandsop.com>/);
+});
+
+test('An optional emoji can be selected or cleared without unresolved variables reaching the queue',async()=>{
+ for(const [choice,expected] of [['None','Thanks'],['','Thanks'],['😊','Thanks 😊']]){
+  const res=await invoke('queue_batch',batch({body:'Thanks {{emoji}}',recipients:[{email:optedIn,variables:{emoji:choice}}]}));
+  assert.equal(res.status,200);assert.equal(tables.sh_email_jobs.at(-1).body,expected);
+ }
+ const required=await invoke('queue_batch',batch({body:'Thanks {{required_field}}'}));
+ assert.equal(required.status,400);
 });

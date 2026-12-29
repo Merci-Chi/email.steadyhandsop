@@ -698,11 +698,23 @@ async function sendMail(
       ...mimePart(html.replace(/\r?\n/g,'\r\n')),
       `--${altBoundary}--`
     ]:[]
+    // Only the trusted branded worker can add this fixed inline image; never load user-supplied CIDs.
+    const includeReviewQR=Boolean(tracking?.branded&&html.includes('src="cid:steadyhands-google-review@steadyhandsop.com"'))
+    const relatedBoundary=`----=_SH_EMAIL_RELATED_${crypto.randomUUID().replace(/-/g,'')}`
+    const reviewQrBase64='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'
+    const alternativeType=`multipart/alternative; boundary="${altBoundary}"`
+    const bodyType=includeReviewQR?`multipart/related; boundary="${relatedBoundary}"; type="multipart/alternative"`:alternativeType
+    const htmlParts=includeReviewQR?[
+      `--${relatedBoundary}`,`Content-Type: ${alternativeType}`,'',...altParts,
+      `--${relatedBoundary}`,'Content-Type: image/png; name="google-review-qr.png"',
+      'Content-ID: <steadyhands-google-review@steadyhandsop.com>','Content-Disposition: inline; filename="google-review-qr.png"',
+      'Content-Transfer-Encoding: base64','',wrapBase64(reviewQrBase64),`--${relatedBoundary}--`
+    ]:altParts
     if(attachments.length){
       const boundary=`----=_SH_EMAIL_${crypto.randomUUID().replace(/-/g,'')}`
       headers.push(`Content-Type: multipart/mixed; boundary="${boundary}"`)
       const parts=html?[
-        `--${boundary}`,`Content-Type: multipart/alternative; boundary="${altBoundary}"`,'',...altParts
+        `--${boundary}`,`Content-Type: ${bodyType}`,'',...htmlParts
       ]:[
         `--${boundary}`,'Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: 8bit','',cleanBody
       ]
@@ -713,8 +725,8 @@ async function sendMail(
       parts.push(`--${boundary}--`)
       message=headers.join('\r\n')+'\r\n\r\n'+parts.join('\r\n')
     }else if(html){
-      headers.push(`Content-Type: multipart/alternative; boundary="${altBoundary}"`)
-      message=headers.join('\r\n')+'\r\n\r\n'+altParts.join('\r\n')
+      headers.push(`Content-Type: ${bodyType}`)
+      message=headers.join('\r\n')+'\r\n\r\n'+htmlParts.join('\r\n')
     }else{
       headers.push('Content-Type: text/plain; charset=UTF-8','Content-Transfer-Encoding: 8bit')
       message=headers.join('\r\n')+'\r\n\r\n'+cleanBody
@@ -2635,16 +2647,22 @@ function renderMailFooter(value:string){
   return renderMailBody(part,false)
  }).join('')
 }
+const googleReviewURL='https://g.page/r/CYNTfdjhAocZEBM/review'
+const googleReviewCID='steadyhands-google-review@steadyhandsop.com'
 function brandedMessage(j:any,unsubscribeToken?:string){
  if(!simpleAddress(j.recipient)||j.cc||j.bcc||!j.subject||!j.body||/[\r\n]/.test(j.subject))throw Error('Invalid private message')
  if(Boolean(j.button_label)!==Boolean(j.button_url)||j.button_url&&!safeButtonURL(j.button_url))throw Error('Invalid button URL')
  const es=j.language==='es'
- let body=String(j.body),footer='',button='',unsubscribe=''
+ let body=String(j.body),footer='',button='',unsubscribe='',reviewCode=''
  const footerText=String(j.footer??brandedFooter(j.language))
  if(isUnresolved(j.subject,j.body,j.button_label,j.button_url,footerText))throw Error('Unresolved template variables')
  if(j.button_url){
   body+='\n\n'+j.button_label+' — '+j.button_url
   button='<p style="margin:30px 0 4px;text-align:center"><a style="display:inline-block;background:#1861c5;color:white;font-weight:bold;text-decoration:none;padding:13px 24px;border-radius:8px" href="'+escapeMail(j.button_url)+'">'+escapeMail(j.button_label)+'</a></p>'
+ }
+ if(j.button_url===googleReviewURL&&j.button_label){
+  const caption=es?'Escanea para dejar una reseña':'Scan to leave a review'
+  reviewCode='<div style="text-align:center;margin:18px 0"><a style="display:inline-block;background:#fff;padding:16px;border:1px solid #d8e3f0;border-radius:8px" href="'+googleReviewURL+'"><img alt="'+caption+'" src="cid:'+googleReviewCID+'" width="132" height="132" style="display:block;width:132px;height:132px"></a><p style="font:12px Arial,sans-serif;color:#49627c">'+caption+'</p></div>'
  }
  if(footerText)body+='\n\n'+footerText
  if(j.newsletter){
@@ -2660,7 +2678,7 @@ function brandedMessage(j:any,unsubscribeToken?:string){
   '<div style="max-width:580px;margin:auto;background:#fff;border:1px solid #d8e3f0;border-radius:14px;overflow:hidden">'+
   '<div style="padding:24px;text-align:center;color:#102b4a;border-bottom:1px solid #d8e3f0"><img src="https://admin.steadyhandsop.com/assets/logo.png" width="44" alt="" style="display:inline-block;vertical-align:middle;margin-right:10px;width:44px;height:auto"><img src="https://admin.steadyhandsop.com/assets/wordmark.png" width="220" alt="Steady Hands Operations" style="display:inline-block;vertical-align:middle;width:220px;max-width:70%;height:auto"></div>'+
   '<div style="padding:30px"><h1 style="margin:0 0 22px;text-align:center;font:700 28px/1.15 Georgia,serif;color:#102b4a">'+escapeMail(j.subject)+'</h1>'+
-  renderMailBody(j.body,!!j.auto_reply)+button+footer+'</div></div></body></html>'
+  renderMailBody(j.body,!!j.auto_reply)+button+reviewCode+footer+'</div></div></body></html>'
  if(html.length>100000)throw Error('Rendered message exceeds the HTML limit')
  return {body,html}
 }
@@ -2677,8 +2695,9 @@ async function addRuleJob(db:AdminClient,r:any,key:string,recipient:string,vars:
  const mailbox=dbValue(await db.from('sh_email_mailboxes').select('active').eq('email',r.mailbox_email).maybeSingle())
  if(!mailbox?.active)return false
  const values={...template.field_defaults}
- for(const [k,v] of Object.entries(vars||{}))if(String(v??'').trim())values[k]=v
+ for(const [k,v] of Object.entries(vars||{}))if(k==='emoji'||String(v??'').trim())values[k]=v
  for(const k of ['first_name','full_name','name','recipient_name','client_name','customer_name','contact_name'])if(!values[k]||String(values[k]).includes('@'))values[k]=(!String(values.full_name||'').includes('@')?(k==='first_name'?String(values.full_name||'').split(/\s+/)[0]:values.full_name):'')||(template.language==='es'?'amigo/a':'there')
+ values.emoji=String(values.emoji??'').trim().toLowerCase()==='none'?'':String(values.emoji??'').trim().slice(0,64)
  values.greeting=values.greeting||(template.language==='es'?'Hola':'Hi')
  Object.assign(values,{email:recipient,recipient_email:recipient,mailbox_email:r.mailbox_email})
  const subject=fillTemplate(template.subject,values).replace(/[\r\n]+/g,' ').slice(0,500),body=fillTemplate(template.body,values)
