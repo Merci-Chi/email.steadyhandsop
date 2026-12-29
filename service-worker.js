@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sh-email-email-2026.12.28.3'
+const CACHE_NAME = 'sh-email-email-2026.12.28.4'
 const APP_SHELL = [
   '/styles.css',
   '/portal-login.css',

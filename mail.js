@@ -1,9 +1,9 @@
 // Multi-mailbox patch for mail.js.
 // Replace the existing account bootstrap/callMailFunction usage with this version,
 // or use this file as a full replacement if your current UI element IDs match mail.html.
-import { createPrivatePush } from './private-push.js?v=2026.12.28.3'
+import { createPrivatePush } from './private-push.js?v=2026.12.28.4'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4'
-import { mountEmail, plainEmail } from './email-renderer.js?v=2026.12.28.3'
+import { mountEmail, plainEmail } from './email-renderer.js?v=2026.12.28.4'
 import { createDraftBackup } from './draft-backup.js?v=20261215-hostinger-v4'
 const SUPABASE_URL='https://glonbvrcudwuzjundrii.supabase.co'
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VZbed_uuOXSE744UrAfHXw_z2xDdYtr'
@@ -190,6 +190,7 @@ const mobileMenuBtn=document.getElementById('mobileMenuBtn'),mobileMenuClose=doc
 const manageEmailsLink=document.getElementById('manageEmailsLink')
 const bulkToolbar=document.getElementById('bulkToolbar'),bulkCount=document.getElementById('bulkCount'),bulkSelectAllBtn=document.getElementById('bulkSelectAllBtn'),headerSelectAllBtn=document.getElementById('headerSelectAllBtn')
 const networkBanner=document.getElementById('networkBanner')
+let mailboxWarning='',readerWarning=''
 const emailFullscreenModal=document.getElementById('emailFullscreenModal'),emailFullscreenBody=document.getElementById('emailFullscreenBody'),closeEmailFullscreenBtn=document.getElementById('closeEmailFullscreen')
 const NOTIFY_ENABLED_KEY='sh_email_email_notifications_enabled',NOTIFY_SOUND_KEY='sh_email_email_notification_sound',NOTIFY_NEVER_ASK_KEY='sh_email_email_notifications_never_ask'
 const notificationTopbarBtn=document.getElementById('notificationTopbarBtn'),notificationTopbarLabel=document.getElementById('notificationTopbarLabel'),notificationPrompt=document.getElementById('notificationPrompt'),notificationPromptEnable=document.getElementById('notificationPromptEnable'),notificationPromptLater=document.getElementById('notificationPromptLater'),notificationPromptNever=document.getElementById('notificationPromptNever')
@@ -763,9 +764,12 @@ function renderReaderSkeleton(){
 }
 function updateNetworkBanner(){
   if(!networkBanner)return
-  networkBanner.hidden=navigator.onLine
-  networkBanner.textContent=navigator.onLine?'':'You’re offline. Showing the last saved mailbox.'
+  const text=!navigator.onLine?'You’re offline. Showing the last saved mailbox.':readerWarning||mailboxWarning
+  networkBanner.textContent=text
+  networkBanner.hidden=!text
 }
+function setReaderWarning(message=''){readerWarning=message;updateNetworkBanner()}
+function setMailboxWarning(message=''){mailboxWarning=message;updateNetworkBanner()}
 async function setAppUnreadBadge(total){
   try{
     if('setAppBadge' in navigator){
@@ -1117,6 +1121,7 @@ async function loadMessages({reset=true,force=false}={}){
   const currentScope=viewLoadedKey===scope
   const position=isMobileMenuMode()?window.scrollY:messageList.scrollTop
   if(reset&&!currentScope){
+    setMailboxWarning('')
     if(viewLoadedKey)listScrollByView.set(viewLoadedKey,position)
     selectedIds.clear();selectionMode=false;currentMessages=[];mailPage=0;mailHasMore=false;mailboxPages={}
     if(!query&&(restoreSessionMailboxCache()||restoreMailboxSnapshot())){renderMessages();updateLoadMore()}
@@ -1136,14 +1141,13 @@ async function loadMessages({reset=true,force=false}={}){
     mailPage=wantedPage+1;mailboxPages=result.cursor;mailHasMore=result.hasMore;viewLoadedKey=scope
     await loadSnoozedState()
     if(request!==activeListRequest||scope!==listViewKey())return
-    renderMessages();updateLoadMore();saveMailboxSnapshot();updateNetworkBanner()
-    if(result.failures&&networkBanner){networkBanner.hidden=false;networkBanner.textContent='Some mailboxes are unavailable. Load more or refresh to retry.'}
+    renderMessages();updateLoadMore();saveMailboxSnapshot();setMailboxWarning(result.failures?'Some mailboxes are unavailable. Load more or refresh to retry.':'')
     if(reset){const restore=currentScope?position:(listScrollByView.get(scope)||0);requestAnimationFrame(()=>{if(scope!==listViewKey())return;if(isMobileMenuMode())window.scrollTo(0,restore);else messageList.scrollTop=restore})}
     void loadUnreadCount()
   }catch(error){
     if(request!==activeListRequest||scope!==listViewKey())return
     if(!currentMessages.length&&!query&&!restoreMailboxSnapshot())messageList.innerHTML=`<div class="empty-reader" style="height:220px"><strong>Unable to load mail</strong><span>${esc(error.message||'Try refreshing.')}</span></div>`
-    if(networkBanner){networkBanner.hidden=false;networkBanner.textContent=(currentMessages.length?'Showing saved mail. ':'')+(error.message||'Try refreshing.')}
+    setMailboxWarning((currentMessages.length?'Showing saved mail. ':'')+(error.message||'Try refreshing.'))
   }finally{
     if(request===activeListRequest){mailLoading=false;if(loadMoreBtn){loadMoreBtn.disabled=false;loadMoreBtn.textContent='Load more emails'}updateLoadMore()}
   }
@@ -1243,7 +1247,7 @@ function messageUid(keyOrUid){return String(resolvedMessage(keyOrUid)?.uid||deco
 function listPreview(message){
   if(message.snippet)return message.snippet
   const cached=getCachedMessage(message.mailbox_email||activeAccount?.email,message.sourceFolder||activeFolder,message.uid)
-  if(cached&&(!message.messageId||cached.messageId===message.messageId))return String(cached.body||'').replace(/\s+/g,' ').slice(0,180)||senderDisplayEmail(message)
+  if(cached&&message.messageId&&String(cached.messageId||'').trim().replace(/^<|>$/g,'')===String(message.messageId).trim().replace(/^<|>$/g,''))return String(cached.body||'').replace(/\s+/g,' ').slice(0,180)||senderDisplayEmail(message)
   return senderDisplayEmail(message)
 }
 function renderMessages(){
@@ -1614,7 +1618,7 @@ async function fetchAttachmentFor(message,index){
   const a=message.attachments?.[index]
   if(!a)throw Error('Attachment not found.')
   if(a.dataUrl&&a.base64)return a
-  const loaded=await callMailFunction({action:'get_attachment',folder:actualFolder(message.sourceFolder||activeFolder),uid:String(message.uid),mailbox_email:message.mailbox_email||activeAccount?.email,attachment_index:index})
+  const loaded=await callMailFunction({action:'get_attachment',folder:actualFolder(message.sourceFolder||activeFolder),uid:String(message.uid),mailbox_email:message.mailbox_email||activeAccount?.email,attachment_index:index,message_id:message.messageId||''})
   return {...a,...loaded}
 }
 function mountMessageBodies(container,messages){
@@ -1773,40 +1777,63 @@ function renderLoadedMessage(message,threadMessages=[message],{preserveScroll=fa
   mountMessageBodies(readerPanel,threadMessages)
   drawActionIcons(readerPanel)
   wireReaderActions(message,sourceFolder)
+  if(message.savedOnly||message.localOnly){
+    for(const id of ['starMessageBtn','readMessageBtn','archiveMessageBtn','moveMessageBtn','spamMessageBtn','deleteMessageBtn']){
+      const button=document.getElementById(id);if(button){button.disabled=true;button.title='Provider message has not been verified. Refresh the mailbox first.'}
+    }
+  }
   if((window.matchMedia('(max-width:900px)').matches||isMobileMenuMode()))readerPanel.classList.add('mobile-open')
   readerPanel.scrollTop=preserveScroll?previousScroll:0
 }
 async function loadMessage(keyOrUid,{sourceFolderOverride='',mailboxOverride=''}={}){
   const keyParts=decodeIdentity(keyOrUid)
-  const row=keyParts?findMessage(keyOrUid):null
-  const uid=String(row?.uid||keyParts?.[2]||keyOrUid||'')
-  const mailbox=mailboxOverride||row?.mailbox_email||keyParts?.[0]||activeAccount?.email||''
-  const sourceFolder=actualFolder(sourceFolderOverride||row?.sourceFolder||keyParts?.[1]||activeFolder)
-  const key=identity(mailbox,sourceFolder,uid), req=++readerRequest
+  const firstRow=keyParts?findMessage(keyOrUid):null
+  const uid=String(firstRow?.uid||keyParts?.[2]||keyOrUid||'')
+  const mailbox=mailboxOverride||firstRow?.mailbox_email||keyParts?.[0]||activeAccount?.email||''
+  const sourceFolder=actualFolder(sourceFolderOverride||firstRow?.sourceFolder||keyParts?.[1]||activeFolder)
+  let key=identity(mailbox,sourceFolder,uid)
+  const row=firstRow||findMessage(key),req=++readerRequest
   activeMessageId=key;activeMessage=null
+  setReaderWarning('')
   const current=()=>req===readerRequest&&activeMessageId===key
   let cached=getCachedMessage(mailbox,sourceFolder,uid)
   const normalizeId=value=>String(value||'').trim().replace(/^<|>$/g,'').trim()
   if(cached&&row?.messageId&&normalizeId(cached.messageId)!==normalizeId(row.messageId))cached=null
-  if(cached){activeMessage={...cached,sourceFolder,mailbox_email:mailbox};saveOpenMessage();renderLoadedMessage(activeMessage,[activeMessage])}
+  const expected=row?.messageId||cached?.messageId||''
+  if(cached){activeMessage={...cached,sourceFolder,mailbox_email:mailbox,savedOnly:true};saveOpenMessage();renderLoadedMessage(activeMessage,[activeMessage])}
   else renderReaderSkeleton()
   try{
-    const data=await callMailFunction({action:'get',folder:sourceFolder,uid,mailbox_email:mailbox,message_id:row?.messageId||cached?.messageId||''})
+    const data=await callMailFunction({action:'get',folder:sourceFolder,uid,mailbox_email:mailbox,message_id:expected})
     if(!current())return
-    if(row?.messageId&&data?.messageId&&normalizeId(row.messageId)!==normalizeId(data.messageId))throw Error('Message changed on the server. Refresh the mailbox and try again.')
-    const m={...row,...data,uid,sourceFolder,mailbox_email:mailbox,messageId:data.messageId||row?.messageId||'',seen:row?.seen??data.seen,flagged:row?.flagged??data.flagged}
+    if(!data)throw Error('Could not open email. Refresh the mailbox.')
+    if(expected&&normalizeId(expected)!==normalizeId(data.messageId))throw Error('Message changed on the server. Refresh the mailbox and try again.')
+    const resolvedUid=String(data.uid||uid)
+    const resolvedKey=identity(mailbox,sourceFolder,resolvedUid)
+    const m={...row,...data,uid:resolvedUid,sourceFolder,mailbox_email:mailbox,messageId:data.messageId||expected,seen:data.seen??row?.seen,flagged:data.flagged??row?.flagged,savedOnly:data.savedOnly===true}
+    if(resolvedKey!==key){
+      const originalKey=key
+      // Never retain the stale identifier for replies, downloads or mailbox operations.
+      const existing=findMessage(resolvedKey)
+      currentMessages=currentMessages.filter(value=>messageKey(value)!==originalKey)
+      if(!existing||normalizeId(existing.messageId)!==normalizeId(m.messageId)){
+        currentMessages=currentMessages.filter(value=>messageKey(value)!==resolvedKey)
+        if(row||existing)currentMessages.push({id:resolvedUid,uid:resolvedUid,messageId:m.messageId,seen:m.seen,flagged:m.flagged,mailbox_email:mailbox,sourceFolder,sender:m.sender,from:m.from,to:m.to,cc:m.cc,subject:m.subject,date:m.date,hasAttachments:!!m.attachments?.length})
+      }
+      currentMessages.sort(dateCompare)
+      key=resolvedKey;activeMessageId=key
+      renderMessages();saveMailboxSnapshot()
+    }
     activeMessage=m;saveOpenMessage();saveMessageCache(m)
-    const listRow=findMessage(key);if(listRow){listRow.snippet=plainEmail(m).replace(/\s+/g,' ').slice(0,180);renderMessages()}
+    const listRow=findMessage(key);if(listRow&&(!listRow.messageId||normalizeId(listRow.messageId)===normalizeId(m.messageId))){listRow.snippet=plainEmail(m).replace(/\s+/g,' ').slice(0,180);renderMessages()}
+    if(m.savedOnly)setReaderWarning('Showing saved email. '+readableMailError({errorCode:data.warningCode,errorRef:data.warningRef}).message)
+    else setReaderWarning('')
     const threadMessages=await loadThreadConversation(m)
     if(!current())return
-    const unchangedCached=cached&&threadMessages.length===1&&
-      cached.html===m.html&&cached.body===m.body&&cached.subject===m.subject&&
-      cached.from===m.from&&cached.to===m.to&&cached.cc===m.cc&&
-      cached.flagged===m.flagged&&cached.seen===m.seen&&
-      JSON.stringify(cached.attachments||[])===JSON.stringify(m.attachments||[])
-    if(!unchangedCached)renderLoadedMessage(m,threadMessages,{preserveScroll:!!cached})
-    if(m.seen===false){
-      callMailFunction({action:'mark_read',folder:sourceFolder,uid,mailbox_email:mailbox}).then(()=>{
+    // A locally rendered saved message has its provider actions disabled until
+    // this verification returns; re-render even if its body was unchanged.
+    renderLoadedMessage(m,threadMessages,{preserveScroll:!!cached})
+    if(!m.savedOnly&&!m.localOnly&&m.seen===false){
+      callMailFunction({action:'mark_read',folder:sourceFolder,uid:resolvedUid,mailbox_email:mailbox,message_id:m.messageId||''}).then(()=>{
         const listRow=findMessage(key);if(listRow)listRow.seen=true
         if(current()){m.seen=true;const button=document.getElementById('readMessageBtn');if(button){button.querySelector('span').textContent='Mark unread';button.setAttribute('aria-label','Mark unread');button.title='Mark unread'}}
         if(listRow)renderMessages()
@@ -1814,8 +1841,8 @@ async function loadMessage(keyOrUid,{sourceFolderOverride='',mailboxOverride=''}
     }
   }catch(error){
     if(!current())return
-    if(cached&&networkBanner){networkBanner.hidden=false;networkBanner.textContent='Showing saved email. '+readableMailError(error).message}
-    if(!cached){
+    if(cached){setReaderWarning('Showing saved email. '+readableMailError(error).message)}
+    else{
       readerPanel.innerHTML=`<article class="reader"><button type="button" class="mobile-reader-back" id="mobileReaderBack">← Back to ${esc(folderHeading())}</button><div class="empty-reader"><strong>Unable to open email</strong><span>${esc(error.message||'Try again.')}</span><button type="button" id="retryReader">Retry</button></div></article>`
       document.getElementById('mobileReaderBack')?.addEventListener('click',closeMobileReader)
       document.getElementById('retryReader')?.addEventListener('click',()=>loadMessage(key))
@@ -1825,7 +1852,7 @@ async function loadMessage(keyOrUid,{sourceFolderOverride='',mailboxOverride=''}
 }
 
 function closeMobileReader(){
-  readerRequest++;
+  readerRequest++;setReaderWarning('')
   if(history.state?.mailReaderEntry&&new URLSearchParams(location.search).has('uid')){
     history.back()
     return
@@ -1836,7 +1863,7 @@ function closeMobileReader(){
   clearOpenMessage()
 }
 function renderReader(){
-  readerRequest++;
+  readerRequest++;setReaderWarning('')
   if(!readerPanel)return
   readerPanel.classList.remove('mobile-open')
   readerPanel.innerHTML='<div class="empty-reader"><strong>Select an email</strong><span>Choose a message to read it here.</span></div>'

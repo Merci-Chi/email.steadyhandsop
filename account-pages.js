@@ -1,4 +1,4 @@
-import { createPrivatePush } from './private-push.js?v=2026.12.28.3'
+import { createPrivatePush } from './private-push.js?v=2026.12.28.4'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4'
 const SUPABASE_URL='https://glonbvrcudwuzjundrii.supabase.co'
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_VZbed_uuOXSE744UrAfHXw_z2xDdYtr'

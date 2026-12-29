@@ -113,3 +113,7 @@ The email sign-in now uses the same visual assets and layout as the Steady Hands
 Add the exact URLs `https://email.steadyhandsop.com/` and `https://email.steadyhandsop.com/reset-password.html` under Authentication > URL Configuration > Redirect URLs, preserving all other project entries. Google sign-in and emailed links use the first URL; recovery uses the second. Enable Enforce HTTPS in GitHub Pages when its certificate is ready. Production email page requests over HTTP redirect to the HTTPS host; never bypass a certificate warning to sign in.
 
 Sidebar scroll is preserved in per-tab sessionStorage across full-page navigation and after asynchronous mailbox lists load. The main dashboard now uses the Steady Hands blue/navy theme.
+
+### Message retrieval integrity (2026.12.28.4)
+
+The reader verifies cached message identity against the provider before enabling mailbox actions. On a stale UID it searches the same folder by Message-ID, verifies an exact unique match and returns the current UID. Genuine provider failures may retain an identity-matched saved copy and create a private support ticket; successful reading clears only the reader warning. No provider messages are deleted or moved by reconciliation.

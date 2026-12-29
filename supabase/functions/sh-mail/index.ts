@@ -1336,27 +1336,39 @@ function bytesToBase64(bytes: Uint8Array) {
 
 
 
-async function getMail(mailbox: string, uid: string, folder = 'Inbox') {
+function fetchForUid(parts: ImapPart[], uid: string) {
+  const groups: ImapPart[][]=[]
+  let group: ImapPart[]=[]
+  for(const part of parts){
+    if(/^\* \d+ FETCH\b/i.test(part.line)){
+      if(group.length)groups.push(group)
+      group=[part]
+    }else if(/^\* |^[A-Za-z][A-Za-z0-9]* (?:OK|NO|BAD)\b/i.test(part.line)){
+      if(group.length)groups.push(group)
+      group=[]
+    }else if(group.length)group.push(part)
+  }
+  if(group.length)groups.push(group)
+  for(const response of groups){
+    const text=response.map(part=>part.line).join(' ')
+    if(text.match(/\bUID\s+(\d+)/i)?.[1]!==uid)continue
+    const literal=response.find(part=>part.literal)?.literal
+    if(literal)return {literal,text}
+  }
+  throw new MailFailure('message_missing')
+}
 
-  const { c, r } = await openImap(mailbox, folder)
+async function getMail(mailbox: string, uid: string, folder = 'Inbox') {
+  if(!/^[1-9]\d{0,9}$/.test(uid)||Number(uid)>4294967295)throw new MailFailure('message_missing')
+  const { c, r } = await openImap(mailbox, folder==='Starred'?'Inbox':folder)
 
 
 
   try {
 
-    const parts = await imapCmd(c, r, 'a4', `UID FETCH ${uid} (BODY.PEEK[])`)
-
-    const literal = parts.find(part => part.literal)?.literal
-
-    if (!literal) throw new Error('Message not found')
-
-
-
+    const parts = await imapCmd(c, r, 'a4', `UID FETCH ${uid} (UID FLAGS BODY.PEEK[])`)
+    const {literal,text:flagText}=fetchForUid(parts,uid)
     const parsed = await PostalMime.parse(literal)
-
-    const flagParts = await imapCmd(c, r, 'a5', `UID FETCH ${uid} (FLAGS)`)
-
-    const flagText = flagParts.map(part => part.line).join(' ')
 
 
 
@@ -1827,7 +1839,7 @@ async function listCachedAllInboxes(
   let q = admin
     .from('sh_email_mail_cache')
     .select(
-      'mailbox_email,folder,uid,sender,from_email,to_email,cc,subject,date_text,message_date,snippet,seen,flagged,has_attachments',
+      'mailbox_email,folder,uid,sender,from_email,to_email,cc,subject,date_text,message_date,message_id,snippet,seen,flagged,has_attachments',
       { count: 'exact' }
     )
     .in('mailbox_email', cleanMailboxes)
@@ -2000,6 +2012,50 @@ async function saveCachedBody(
 
 const canonicalMessageId = (value:unknown) => String(value||'').trim().replace(/^<|>$/g,'').trim()
 
+// Use the stable Message-ID and reject ambiguous matches. Search only the same
+// authorized mailbox and folder; never substitute a different email.
+async function readIdentity(conn:Deno.Conn,reader:Reader,uid:string,tag:string){
+  if(!/^[1-9]\d{0,9}$/.test(uid)||Number(uid)>4294967295)throw new MailFailure('message_missing')
+  const parts=await imapCmd(conn,reader,tag,`UID FETCH ${uid} (UID FLAGS BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])`)
+  const {literal,text}=fetchForUid(parts,uid)
+  return {messageId:parseHeaders(new TextDecoder().decode(literal))['message-id']||'',
+    seen:/\\Seen/i.test(text),flagged:/\\Flagged/i.test(text)}
+}
+async function verifyCachedIdentity(mailbox:string,uid:string,folder:string){
+  const {c,r}=await openImap(mailbox,folder)
+  try{return await readIdentity(c,r,uid,'vr1')}finally{try{c.close()}catch{}}
+}
+async function findCurrentUid(mailbox:string,folder:string,expectedMessageId:string){
+  const wanted=canonicalMessageId(expectedMessageId)
+  // IMAP quoted search terms must be safe, bounded Message-IDs.
+  if(!wanted||wanted.length>998||/[\r\n\0<>]/.test(wanted))throw new MailFailure('message_missing')
+  const {c,r}=await openImap(mailbox,folder)
+  try{
+    const parts=await imapCmd(c,r,'rs1',`UID SEARCH HEADER Message-ID ${quote(wanted)}`)
+    const candidates=[...new Set(parts.filter(p=>/^\* SEARCH(?:\s|$)/i.test(p.line)).flatMap(p=>p.line.replace(/^\* SEARCH\s*/i,'').trim().split(/\s+/)).filter(u=>/^[1-9]\d{0,9}$/.test(u)&&Number(u)<=4294967295))]
+    if(!candidates.length||candidates.length>8)throw new MailFailure('message_missing')
+    const matches:string[]=[]
+    for(let i=0;i<candidates.length;i++){
+      try{const identity=await readIdentity(c,r,candidates[i],'rs'+(i+2));if(canonicalMessageId(identity.messageId)===wanted)matches.push(candidates[i])}
+      catch(error){if(classifyMailProblem(error).code!=='message_missing')throw error}
+    }
+    if(matches.length!==1)throw new MailFailure('message_missing')
+    return matches[0]
+  }finally{try{c.close()}catch{}}
+}
+async function getResolvedMail(mailbox:string,uid:string,folder:string,expectedMessageId:string){
+  const expected=canonicalMessageId(expectedMessageId)
+  try{
+    const full=await getMail(mailbox,uid,folder)
+    if(!expected||canonicalMessageId(full.messageId)===expected)return full
+  }catch(error){if(classifyMailProblem(error).code!=='message_missing'||!expected)throw error}
+  if(!expected)throw new MailFailure('message_missing')
+  const resolved=await findCurrentUid(mailbox,folder,expected)
+  const full=await getMail(mailbox,resolved,folder)
+  if(canonicalMessageId(full.messageId)!==expected)throw new MailFailure('message_missing')
+  return full
+}
+
 async function getMailCached(
   admin: AdminClient,
   mailbox: string,
@@ -2007,22 +2063,55 @@ async function getMailCached(
   folder = 'Inbox',
   expectedMessageId = ''
 ) {
-  const cached = await getCachedBody(admin, mailbox, uid, folder)
-  if (cached && (Number(uid) < 0 || !expectedMessageId || canonicalMessageId(cached.messageId) === canonicalMessageId(expectedMessageId))) return { ...cached, cached: true }
+  folder=folder==='Starred'?'Inbox':folder
+  const cached=await getCachedBody(admin,mailbox,uid,folder)
+  if(Number(uid)<0){
+    if(cached&&(!expectedMessageId||canonicalMessageId(cached.messageId)===canonicalMessageId(expectedMessageId)))return {...cached,uid,id:uid,cached:true,localOnly:true}
+    throw new MailFailure('message_missing')
+  }
+  let expected=canonicalMessageId(expectedMessageId)
+  if(!expected){
+    const {data,error}=await admin.from('sh_email_mail_cache').select('message_id').eq('mailbox_email',mailbox).eq('folder',folder).eq('uid',Number(uid)).maybeSingle()
+    if(error)throw error
+    expected=canonicalMessageId(data?.message_id)
+  }
+  if(cached&&expected&&canonicalMessageId(cached.messageId)===expected){
+    try{
+      const identity=await verifyCachedIdentity(mailbox,uid,folder)
+      if(canonicalMessageId(identity.messageId)===expected)return {...cached,uid,id:uid,seen:identity.seen,flagged:identity.flagged,cached:true,providerVerified:true}
+    }catch(error){if(classifyMailProblem(error).code!=='message_missing')throw error}
+    const resolved=await findCurrentUid(mailbox,folder,expected)
+    const full=await getMail(mailbox,resolved,folder)
+    if(canonicalMessageId(full.messageId)!==expected)throw new MailFailure('message_missing')
+    const slim=await saveCachedBody(admin,mailbox,resolved,folder,full)
+    return {...slim,cached:false,providerVerified:true}
+  }
+  const full=await getResolvedMail(mailbox,uid,folder,expected)
+  const slim=await saveCachedBody(admin,mailbox,String(full.uid),folder,full)
+  return {...slim,cached:false,providerVerified:true}
+}
 
-  const full = await getMail(mailbox, uid, folder)
-  if (expectedMessageId && canonicalMessageId(full.messageId) !== canonicalMessageId(expectedMessageId)) throw new Error('Message has changed. Refresh the mailbox.')
-  const slim = await saveCachedBody(admin, mailbox, uid, folder, full)
-  return { ...slim, cached: false }
+async function getMatchingSavedCopy(admin:AdminClient,mailbox:string,uid:string,folder:string,expectedMessageId:string){
+  folder=folder==='Starred'?'Inbox':folder
+  const saved=await getCachedBody(admin,mailbox,uid,folder)
+  if(!saved)return null
+  let expected=canonicalMessageId(expectedMessageId)
+  if(!expected){
+    const {data,error}=await admin.from('sh_email_mail_cache').select('message_id').eq('mailbox_email',mailbox).eq('folder',folder).eq('uid',Number(uid)).maybeSingle()
+    if(error)return null
+    expected=canonicalMessageId(data?.message_id)
+  }
+  return expected&&canonicalMessageId(saved.messageId)===expected?{...saved,uid,id:uid,cached:true,savedOnly:true}:null
 }
 
 async function getAttachment(
   mailbox: string,
   uid: string,
   folder: string,
-  attachmentIndex: number
+  attachmentIndex: number,
+  expectedMessageId = ''
 ) {
-  const full = await getMail(mailbox, uid, folder)
+  const full = await getResolvedMail(mailbox, uid, folder, expectedMessageId)
   const index = Math.max(0, Number(attachmentIndex || 0))
   const attachment = full?.attachments?.[index]
   if (!attachment) throw new Error('Attachment not found.')
@@ -2994,9 +3083,18 @@ Deno.serve(async req => {
 
 
       case 'get': {
-        const data = await getMailCached(admin, mailbox, uid, folder, String(body.message_id || ''))
-        await rememberPreview(admin, mailbox, folder, uid, data)
-        return json({ data })
+        const expected=String(body.message_id||'')
+        try{
+          const data=await getMailCached(admin,mailbox,uid,folder,expected)
+          await rememberPreview(admin,mailbox,folder==='Starred'?'Inbox':folder,String(data.uid||uid),data)
+          return json({data})
+        }catch(error){
+          const saved=await getMatchingSavedCopy(admin,mailbox,uid,folder,expected).catch(()=>null)
+          if(!saved)throw error
+          const problem=logMailProblem(errorRef,'get',error,mailbox)
+          await recordSupportTicket(admin,errorRef,'get',problem,user.id,mailbox)
+          return json({data:{...saved,warningCode:problem.code,warningRef:errorRef}})
+        }
       }
 
 
@@ -3008,7 +3106,8 @@ Deno.serve(async req => {
             mailbox,
             uid,
             folder,
-            Number(body.attachment_index || 0)
+            Number(body.attachment_index || 0),
+            String(body.message_id || '')
           )
         })
 
