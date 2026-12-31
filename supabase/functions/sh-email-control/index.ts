@@ -238,6 +238,20 @@ Deno.serve(async req=>{
   return reply({preferences:row.preferences,revision:Number(row.revision)})
  }
  if(action==='queue_batch')return reply(await queueBatch(db,b,user,token,allowed))
+  if(action==='forward_source'){
+   // Only the same active team/mail administrators who can inspect these jobs may copy them.
+   // Attachment data is deliberately fetched one message at a time, never on the list endpoint.
+   adminOnly()
+   assert(uuid(b.id),'Choose a valid message')
+   const j=result(await db.from('sh_email_jobs').select('id,mailbox_email,recipient,cc,subject,body,html,status,created_at,updated_at,button_label,button_url,footer,newsletter,language,template_id,attachments').eq('id',b.id).in('status',['draft','sent']).maybeSingle())
+   assert(j,'Draft or sent message not available')
+   if(j.template_id){
+    const template=result(await db.from('sh_email_templates').select('category').eq('id',j.template_id).maybeSingle())
+    assert(!/^authentication$/i.test(template?.category||''),'Authentication messages cannot be forwarded')
+   }
+   const {template_id,...source}=j
+   return reply({job:{...source,html:j.body?'':j.html,attachments:queueAttachments(j.attachments)}})
+  }
  if(action==='mailbox_access'){
   adminOnly()
   const operation=b.operation

@@ -332,3 +332,20 @@ test('An optional emoji can be selected or cleared without unresolved variables 
  const required=await invoke('queue_batch',batch({body:'Thanks {{required_field}}'}));
  assert.equal(required.status,400);
 });
+test('Forward source requires an active admin, returns attachments only on demand, and leaves the original untouched',async()=>{
+ const sentId=crypto.randomUUID(),draftId=crypto.randomUUID(),queuedId=crypto.randomUUID(),authId=crypto.randomUUID(),authTemplate=crypto.randomUUID();
+ const original={mailbox_email:mailbox,recipient:'original@example.org',cc:'visible@example.org',bcc:'private@example.org',subject:'Original',body:'Message',attachments:[{filename:'letter.pdf',mimeType:'application/pdf',base64:'QUJD'}],newsletter:false};
+ const rows=[{...original,id:sentId,status:'sent'},{...original,id:draftId,status:'draft'},{...original,id:queuedId,status:'queued'},{...original,id:authId,status:'sent',template_id:authTemplate}];
+ tables.sh_email_jobs.push(...rows);tables.sh_email_templates.push({id:authTemplate,category:'Authentication'});
+ try{
+  for(const user of ['staff','former',null])assert.ok([401,403].includes((await invoke('forward_source',{id:sentId},user,emailOrigin)).status));
+  for(const id of [sentId,draftId]){
+   const response=await invoke('forward_source',{id});assert.equal(response.status,200);
+   const j=response.data.job;assert.equal(j.id,id);assert.equal(j.body,'Message');assert.equal(j.attachments[0].base64,'QUJD');assert.equal(j.attachments[0].filename,'letter.pdf');assert.ok(!('bcc' in j));assert.ok(!('template_id' in j));
+  }
+  assert.equal((await invoke('forward_source',{id:queuedId})).status,400);assert.equal((await invoke('forward_source',{id:authId})).status,400);
+  assert.equal((await invoke('forward_source',{id:'not-a-uuid'})).status,400);
+  const list=await invoke('state',{status:'sent'});assert.ok(list.data.jobs.every(j=>!('attachments' in j)));
+  assert.deepEqual(rows.map(j=>j.status),['sent','draft','queued','sent']);assert.equal(rows[0].attachments.length,1);
+ }finally{for(const row of rows)tables.sh_email_jobs.splice(tables.sh_email_jobs.indexOf(row),1);tables.sh_email_templates.splice(tables.sh_email_templates.findIndex(t=>t.id===authTemplate),1)}
+});
